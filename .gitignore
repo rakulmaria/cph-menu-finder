@@ -198,3 +198,4 @@ data/*
 docs/*
 
 CLAUDE.md
+.claude/*
