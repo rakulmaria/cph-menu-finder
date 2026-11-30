@@ -1,5 +1,5 @@
 """Export the Noise-Corrected ingredient network as a JSON file for the interactive D3 plot
-in web/network.html.
+in d3_interactive_plots/network.html.
 
 The notebook writes one backbone per δ. The page lets the reader pick any δ with a slider, so
 instead of one file per δ this script writes every pair once, with its z-score
@@ -8,7 +8,7 @@ same filtering in the browser.
 
 Steps:
     1. Build the verified (item, ingredient) table, as in prepare_network.py.
-    2. Run the NC backboning on edges.csv and compute z for every pair.
+    2. Run the NC backboning on thes file and compute z for every pair.
     3. Keep the pairs with z > MIN_DELTA (the loosest δ the slider can show).
     4. For every whole-number δ on the slider, build the backbone as a networkx graph and detect
        communities with Louvain and with Leiden (both maximise modularity, and are weighted by the
@@ -23,8 +23,8 @@ Steps:
        on, and draws it faintly behind the backbone.
 
 Output:
-    web/network.json         {"categories": {...colours}, "deltas": [min, max], "nodes": [...], "links": [...]}
-    web/network_full.json    {"links": [[i, j, weight], ...]}, i and j index into "nodes" above
+    d3_interactive_plots/network.json         {"categories": {...colours}, "deltas": [min, max], "nodes": [...], "links": [...]}
+    d3_interactive_plots/network_full.json    {"links": [[i, j, weight], ...]}, i and j index into "nodes" above
 
 @author: Rakul Tórgarð & Claude Code
 @review: Rakul Tórgarð
@@ -32,7 +32,7 @@ Output:
 Run from the terminal (inside src/cph-menu-finder):
     uv run python export_network_json.py
 Then serve the folder and open the page:
-    cd ../../web && python3 -m http.server 8000
+    cd ../../d3_interactive_plots && python3 -m http.server 8000
 """
 
 import json
@@ -47,13 +47,11 @@ from prepare_network import read_data
 
 MIN_DELTA = 1.28     # the loosest δ on the slider; pairs below it are never shown
 MAX_DELTA = 200      # the highest δ on the slider
-SEED = 42            # Louvain and Leiden are random, a fixed seed makes the export reproducible
-# algorithm name -> function(graph) giving the communities. Leiden defaults to the CPM metric, which at
-# resolution 1 gives many tiny communities; modularity is what Louvain optimises, so the two can be compared
+
 ALGORITHMS = {
-    "louvain": lambda g: nx.community.louvain_communities(g, weight="score", seed=SEED),
-    "leiden": lambda g: nx.community.leiden_communities(g, weight="score", metric="modularity", seed=SEED),
+    "leiden": lambda g: nx.community.leiden_communities(g, weight="score", resolution=0.015, seed=42),
 }
+EDGES_FILE = NETWORK_DATA_DIR / "edges-2026-11-18.csv"
 OUTPUT = ROOT_DIR / "d3_interactive_plots" / "network.json"
 OUTPUT_FULL = ROOT_DIR / "d3_interactive_plots" / "network_full.json"
 
@@ -79,7 +77,7 @@ def main():
     n_items = dishes_ingredients.ingredient.value_counts()
     categories = pd.read_csv(WOLT_DATA_DIR / "copenhagen" / "categories.csv").set_index("ingredient_verified").category
 
-    table, _, _ = backboning.read(NETWORK_DATA_DIR / "edges.csv", column_of_interest="weight",
+    table, _, _ = backboning.read(EDGES_FILE, column_of_interest="weight",
                                   triangular_input=True, consider_self_loops=False, undirected=True, sep=",")
     nc_table = backboning.noise_corrected(table, undirected=True)
 
@@ -105,7 +103,7 @@ def main():
     # the full network: every pair of edges.csv. Pairs with an ingredient that is not in "nodes" cannot be
     # placed, so they are left out (none at the moment: all ingredients are in the backbone at the loosest δ)
     index = {n: i for i, n in enumerate(names)}
-    full = pd.read_csv(NETWORK_DATA_DIR / "edges.csv")
+    full = pd.read_csv(EDGES_FILE)
     full = full[full.src.isin(index) & full.trg.isin(index)]
     OUTPUT_FULL.write_text(json.dumps({"links": [[index[r.src], index[r.trg], int(r.weight)] for r in full.itertuples()]}))
     print(f"wrote {len(full)} pairs of the full network to {OUTPUT_FULL}")
