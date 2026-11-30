@@ -30,6 +30,9 @@ def read(filename, column_of_interest, triangular_input = False, consider_self_l
    table = pd.read_csv(filename, sep = sep)
    table = table[["src", "trg", column_of_interest]]
    table.rename(columns = {column_of_interest: "nij"}, inplace = True)
+   # float weights: noise_corrected multiplies four node strengths (about 1e22 for a network of this size),
+   # which overflows int64 silently and gives negative variances and wrong standard deviations
+   table["nij"] = table["nij"].astype(float)
    if drop_zeroes:
       table = table[table["nij"] > 0]
    if not consider_self_loops:
