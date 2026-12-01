@@ -8,13 +8,16 @@ same filtering in the browser.
 
 Steps:
     1. Build the verified (item, ingredient) table, as in prepare_network.py.
-    2. Run the NC backboning on thes file and compute z for every pair.
+    2. Run the NC backboning on the edge list (EDGES_FILE) and compute z for every pair.
     3. Keep the pairs with z > MIN_DELTA (the loosest δ the slider can show).
     4. For every whole-number δ on the slider, build the backbone as a networkx graph and detect
-       communities with Louvain and with Leiden (both maximise modularity, and are weighted by the
-       NC score, as the notebook layout is). The
-       communities of each δ are ranked by size (0 = largest), so a colour means roughly the same
-       from one δ to the next. A node that is not in the backbone at that δ gets -1.
+       communities with networkx's Leiden: it maximises modularity with resolution 2 (above 1, so
+       the communities are smaller than with standard modularity), with the edges weighted by the NC
+       score (not by nij). The communities of each δ are ranked by size (0 = largest, ties broken
+       by the alphabetically first member), so a colour means roughly the same from one δ to the
+       next. A node that is not in the backbone at that δ gets -1.
+       networkx's Leiden depends on Python's string hashing, so seed=42 alone does not give the
+       same communities in every run. Run with a fixed PYTHONHASHSEED (see below) to reproduce them.
     5. Write nodes (name, category, number of items, and the community per δ for each algorithm) and
        links (source, target, nij, z).
 
@@ -29,8 +32,8 @@ Output:
 @author: Rakul Tórgarð & Claude Code
 @review: Rakul Tórgarð
 
-Run from the terminal (inside src/cph-menu-finder):
-    uv run python export_network_json.py
+Run from the terminal (inside src/cph-menu-finder), with a fixed hash seed so the communities can be reproduced:
+    PYTHONHASHSEED=0 uv run python export_network_json.py
 Then serve the folder and open the page:
     cd ../../d3_interactive_plots && python3 -m http.server 8000
 """
@@ -49,7 +52,7 @@ MIN_DELTA = 1.28     # the loosest δ on the slider; pairs below it are never sh
 MAX_DELTA = 200      # the highest δ on the slider
 
 ALGORITHMS = {
-    "leiden": lambda g: nx.community.leiden_communities(g, weight="score", resolution=0.015, seed=42),
+    "leiden": lambda g: nx.community.leiden_communities(g, weight="score", metric='modularity', resolution=2, seed=42),
 }
 EDGES_FILE = NETWORK_DATA_DIR / "edges-2026-11-18.csv"
 OUTPUT = ROOT_DIR / "d3_interactive_plots" / "network.json"
