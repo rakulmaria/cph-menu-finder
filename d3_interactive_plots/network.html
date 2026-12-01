@@ -7,6 +7,8 @@
 <!--
   Interactive version of plot_backbone in src/cph-menu-finder/network.ipynb.
   Data: network.json, written by src/cph-menu-finder/export_network_json.py.
+  "Arrange by group" gives every community (or category) its own disc, so the groups do not overlap;
+  "export SVG" saves the network as it is laid out, without the panels, for the report.
   Serve this folder and open it:  python3 -m http.server 8000
 -->
 <style>
@@ -48,6 +50,11 @@
   #legend .txt { overflow: hidden; text-overflow: ellipsis; }
   #pins { margin-top: 10px; display: flex; align-items: baseline; gap: 8px; color: var(--muted); font-size: 12px; }
   circle.pinned { stroke: var(--text); stroke-width: 2px; }   /* a node the reader has placed by hand */
+  circle.match { stroke: var(--text); stroke-width: 3px; }    /* a node that matches the search */
+  #search { width: 100%; box-sizing: border-box; font: inherit; color: var(--text); background: var(--bg);
+            border: 1px solid var(--border); border-radius: 4px; padding: 3px 6px; margin-top: 4px; }
+  #search:focus { outline: none; border-color: var(--muted); }
+  #search-note { color: var(--muted); font-size: 12px; min-height: 1.4em; margin-bottom: 8px; }
   #full-toggle { justify-content: flex-start; gap: 6px; margin-top: 10px; cursor: pointer; }
   #full-toggle small { color: var(--muted); }
   #background { z-index: 0; position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; }   /* full network, behind the svg */
@@ -59,6 +66,14 @@
   #tooltip { position: fixed; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; pointer-events: none; opacity: 0; font-size: 12px; padding: 6px 8px; z-index: 5; }
   .label { pointer-events: none; paint-order: stroke; stroke: var(--halo);
            fill: var(--text); text-anchor: middle; }   /* font-size and stroke-width are set on the layer, see updateLabels */
+  .hull { pointer-events: none; }
+  .badge { pointer-events: none; }
+  .badge text { font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+  .badge text.num { fill: #fff; font-size: 12px; }
+  .badge text.name { fill: var(--text); font-size: 14px; paint-order: stroke; stroke: var(--halo); stroke-width: 4px; }
+  #arrange-toggle { justify-content: flex-start; gap: 6px; margin-top: 10px; cursor: pointer; }
+  #export { margin-top: 10px; }
+  #per-group-row { margin-top: 10px; }
   .hint { z-index: 2; position: fixed; bottom: 12px; left: 16px; color: var(--muted); font-size: 12px; }
   @media (max-width: 640px) { #sidebar { width: auto; right: 16px; } #legend { display: none; } }
 </style>
@@ -70,7 +85,9 @@
 <div id="sidebar">
 <div id="controls" class="panel">
   <h1>Ingredient backbone</h1>
-  <label for="delta">Threshold δ <span><span id="delta-value"></span> <button id="reset" title="Back to δ = 32">reset</button></span></label>
+  <input id="search" type="search" placeholder="Find ingredient, e.g. æble" autocomplete="off" spellcheck="false">
+  <div id="search-note"></div>
+  <label for="delta">Threshold δ <span><span id="delta-value"></span> <button id="reset" title="Back to δ = 72">reset</button></span></label>
   <input id="delta" type="range" step="any" autocomplete="off">
   <div class="scale"><span>more pairs</span><span>fewer pairs</span></div>
   <div id="stats"></div>
@@ -79,11 +96,16 @@
   <div id="mode" autocomplete="off">
     <div>Color by</div>
     <div class="options">
-      <label><input type="radio" name="mode" value="louvain" checked> community (Louvain)</label>
-      <label><input type="radio" name="mode" value="leiden"> community (Leiden)</label>
+      <label><input type="radio" name="mode" value="leiden" checked> community (Leiden)</label>
       <label><input type="radio" name="mode" value="category"> category</label>
     </div>
   </div>
+  <label id="arrange-toggle"><input id="arrange" type="checkbox" autocomplete="off"> Arrange by group</label>
+  <div id="per-group-row">
+    <label for="per-group">Labelled share of each group <span id="per-group-value"></span></label>
+    <input id="per-group" type="range" min="0" max="100" step="5" autocomplete="off">
+  </div>
+  <button id="export" title="Save the network as an SVG file, without the panels">export SVG</button>
 </div>
 <div id="legend" class="panel">
   <div class="head"><b id="legend-title"></b>
@@ -92,21 +114,32 @@
 </div>
 </div>
 <div id="tooltip" class="panel"></div>
-<div class="hint">scroll to zoom · drag background to pan · drag a node to pin it · double-click a node to unpin · hover to highlight</div>
+<div class="hint">type to find an ingredient (enter zooms to it, esc clears) · scroll to zoom · drag background to pan · drag a node to pin it · double-click a node to unpin · hover to highlight</div>
 
 <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
 <script>
-const DEFAULT_DELTA = 32;
+const DEFAULT_DELTA = 72;
 const MIN_DELTA = 2, MAX_DELTA = 200;   // the slider is logarithmic, δ spans two orders of magnitude
-const N_LABELS = 50;                    // only the strongest ingredients are labelled at zoom 1 ...
-const LABEL_SIZE = 14;                  // ... and N_LABELS * zoom² of them when zoomed in. Label size in px at zoom 1
-const LABEL_HALO = 0.27;                // white outline width and the gap above the node, as a share of the label size
+const N_LABELS = 50;                    // free layout only: the strongest ingredients labelled at zoom 1, N_LABELS * zoom² when
+                                        // zoomed in (when arranged, LABEL_SHARE of every group is labelled instead)
+const LABEL_SIZE = 15;                  // label size in px at zoom 1
+const LABEL_HALO = 0.27;                // the gap between a label and its node, as a share of the label size
+const LABEL_OUTLINE = 0.12;             // the white outline around a label, as a share of the label size
 const LABEL_ZOOM = 0.5;                 // on-screen label size grows as zoom^LABEL_ZOOM: 0 = fixed size, 1 = grows with the nodes
-const MAX_NODE_SIZE = 40;               // diameter of the most common ingredient
-const MAX_EDGE_WIDTH = 10;              // width of the most common pair
-const ALGORITHMS = { louvain: "Louvain", leiden: "Leiden" };   // as the radio buttons and the legend title name them
+const MAX_NODE_SIZE = 40;               // node diameter = MAX_NODE_SIZE * sqrt(strength / max strength) + 2 px, so the
+                                        // strongest ingredient in the backbone (highest strength, not most items) is 42 px
+const MAX_EDGE_WIDTH = 10;              // edge width = MAX_EDGE_WIDTH * sqrt(nij / max nij) + 0.3 px, so the pair sharing
+                                        // the most items (max nij over all exported pairs) is 10.3 px
+const ALGORITHMS = { leiden: "Leiden" };   // as the radio buttons and the legend title name them
 // community colours, biggest community first. Communities beyond the palette share one grey
 const PALETTE = d3.schemeTableau10.concat(d3.schemeSet2);
+// arrange by group: every group (community or category) gets a disc whose area is what its nodes need
+const GROUP_GAP = 40;        // px between two discs
+const GROUP_ROOM = 1.6;      // disc area = GROUP_ROOM² × the area of the nodes (with NODE_ROOM around each)
+const NODE_ROOM = 6;
+const HULL_PAD = 8;          // px between a node and the outline of its group
+const LABEL_SHARE = 30;      // default of the "labelled share" slider: % of each group's ingredients that get a label
+const BETWEEN_COLOR = "#999";  // pairs between two groups, when arranged
 
 const svg = d3.select("#chart");
 const tooltip = d3.select("#tooltip");
@@ -129,11 +162,14 @@ d3.json("network.json").then(data => {
   links.forEach(l => { l.source = byId.get(l.source); l.target = byId.get(l.target); });
 
   const zoomLayer = svg.append("g");
-  const linkLayer = zoomLayer.append("g").attr("stroke-linecap", "round");
+  const hullLayer = zoomLayer.append("g");
+  const linkLayer = zoomLayer.append("g").attr("stroke-linecap", "round").attr("fill", "none");
   const nodeLayer = zoomLayer.append("g");
   const labelLayer = zoomLayer.append("g");
+  const badgeLayer = zoomLayer.append("g");
   let zoomK = 1, labelGap = 0, zoomT = d3.zoomIdentity;
-  svg.call(d3.zoom().scaleExtent([0.2, 8]).on("zoom", e => {
+  const zoom = d3.zoom().scaleExtent([0.2, 8]);
+  svg.call(zoom.on("zoom", e => {
     zoomLayer.attr("transform", e.transform);
     zoomT = e.transform;
     zoomK = e.transform.k;
@@ -150,17 +186,25 @@ d3.json("network.json").then(data => {
 
   // what the nodes are coloured by. The legend lists those groups, and clicking one hides or shows it.
   // Each mode remembers its own hidden groups (community numbers mean something different at each δ)
-  // mode is "category" or the name of a community detection algorithm (louvain, leiden), see ALGORITHMS
-  let mode = "louvain", curDelta = DEFAULT_DELTA;
-  const hidden = { category: new Set(), louvain: new Set(), leiden: new Set() };
+  // mode is "category" or the name of a community detection algorithm (leiden), see ALGORITHMS
+  let mode = "leiden", curDelta = DEFAULT_DELTA;
+  const hidden = { category: new Set(), leiden: new Set() };
   // n.communities[algorithm] = the community per whole-number δ, from MIN_DELTA
   const group = n => mode === "category" ? n.category : n.communities[mode][curDelta - MIN_DELTA];
   const groupColor = g => mode === "category" ? color(g) : (PALETTE[g] || "#999");
   const visible = n => !hidden[mode].has(group(n));
   let linkSel, nodeSel, labelSel, activeLinks = [], shown = [], legendKeys = [];
+  let arranged = true, hullSel, badgeSel;
+  const centres = new Map();   // group -> its disc {x, y, r}; kept between updates, so the groups do not jump
+  const between = l => arranged && group(l.source) !== group(l.target);
+  const linkOpacity = l => between(l) ? 0.18 : 0.35;
   // nodes the reader has dragged. They keep their place when δ or the filters change, but are not saved:
   // a reload starts from the computed layout again
   const pinned = new Set();
+  const rand = d3.randomLcg(42);   // the same starting positions on every load, so the layout can be reproduced
+  let labelShare = LABEL_SHARE / 100;
+  // search: every ingredient on screen whose name contains the typed text, so "æb" finds "æble" and "æblejuice"
+  let query = "", matches = new Set();
 
   function update(delta) {
     curDelta = delta;
@@ -178,17 +222,40 @@ d3.json("network.json").then(data => {
     shown = activeNodes;
     refreshFull();
 
+    if (arranged) arrange(activeNodes, activeLinks);
+    setForces();
+
     // a node that appears for the first time starts next to a neighbour that is already placed
+    // (when arranged: in the middle of its group's disc)
     activeNodes.forEach(n => {
+      if (arranged) {
+        const c = centres.get(group(n));
+        if (n.x === undefined || n.arrangedIn !== group(n)) { n.x = c.x + (rand() - 0.5) * c.r; n.y = c.y + (rand() - 0.5) * c.r; }
+        n.arrangedIn = group(n);
+        return;
+      }
+      n.arrangedIn = undefined;
       if (n.x !== undefined) return;
       const nb = activeLinks.find(l => (l.source === n && l.target.x !== undefined) || (l.target === n && l.source.x !== undefined));
       const o = nb ? (nb.source === n ? nb.target : nb.source) : { x: 0, y: 0 };
-      n.x = o.x + (Math.random() - 0.5) * 20; n.y = o.y + (Math.random() - 0.5) * 20;
+      n.x = o.x + (rand() - 0.5) * 20; n.y = o.y + (rand() - 0.5) * 20;
     });
 
-    linkSel = linkLayer.selectAll("line").data(activeLinks, l => l.source.id + "|" + l.target.id)
-      .join("line").attr("stroke", l => groupColor(group(l.source))).attr("stroke-opacity", 0.3)
-      .attr("stroke-width", width);
+    // one hull and one badge per group, when arranged
+    const groups = arranged ? [...d3.group(activeNodes, group)].map(([g, members]) => ({ g, members })) : [];
+    hullSel = hullLayer.selectAll("path").data(groups, d => d.g).join("path").attr("class", "hull")
+      .attr("fill", d => groupColor(d.g)).attr("fill-opacity", 0.08)
+      .attr("stroke", d => groupColor(d.g)).attr("stroke-opacity", 0.55).attr("stroke-width", 1.2);
+    badgeSel = badgeLayer.selectAll("g").data(groups, d => d.g)
+      .join(enter => { const b = enter.append("g").attr("class", "badge"); b.append("circle"); b.append("text"); return b; });
+    // communities are numbered (the legend names them); categories carry their name
+    badgeSel.select("circle").attr("r", mode === "category" ? 0 : 12).attr("fill", d => groupColor(d.g))
+      .attr("stroke", "var(--bg)").attr("stroke-width", 1.5);
+    badgeSel.select("text").attr("class", mode === "category" ? "name" : "num").text(d => mode === "category" ? d.g : d.g + 1);
+
+    linkSel = linkLayer.selectAll("path").data(activeLinks, l => l.source.id + "|" + l.target.id)
+      .join("path").attr("stroke", l => between(l) ? BETWEEN_COLOR : groupColor(group(l.source)))
+      .attr("stroke-opacity", linkOpacity).attr("stroke-width", width);
     nodeSel = nodeLayer.selectAll("circle").data(activeNodes, n => n.id)
       .join("circle").attr("r", radius).attr("fill", n => groupColor(group(n)))
       .attr("stroke", "var(--bg)").attr("stroke-width", 0.8)
@@ -208,7 +275,7 @@ d3.json("network.json").then(data => {
                        refreshPins();
                      }));
     refreshPins();
-    updateLabels();
+    applySearch();   // the nodes on screen changed, so match again (this also redraws the labels)
 
     sim.nodes(activeNodes);
     sim.force("link").links(activeLinks);
@@ -242,11 +309,54 @@ d3.json("network.json").then(data => {
     const f = Math.pow(zoomK, LABEL_ZOOM - 1);
     const font = LABEL_SIZE * f;
     labelGap = LABEL_HALO * font;   // everything about a label follows its size
-    labelLayer.style("font-size", font + "px").style("stroke-width", labelGap + "px");
+    labelLayer.style("font-size", font + "px").style("stroke-width", LABEL_OUTLINE * font + "px");
+    // matches are always labelled, also the small ones that would not be at this zoom. When arranged, every
+    // group labels its own strongest ingredients, as a share of its size (rounded up, so a group with any
+    // share gets at least one label): a large group gets more labels than a small one. Zooming in labels
+    // a larger share, labelShare * zoom²
+    const strongest = arranged
+      ? [...d3.group(shown, group).values()].flatMap(ms =>
+          d3.sort(ms, n => -n.strength).slice(0, Math.ceil(ms.length * Math.min(1, labelShare * Math.max(1, zoomK * zoomK)))))
+      : d3.sort(shown, n => -n.strength).slice(0, count);
+    const labelled = new Set([...strongest, ...matches]);
     labelSel = labelLayer.selectAll("text")
-      .data(d3.sort(shown, n => -n.strength).slice(0, count), n => n.id)
+      .data([...labelled], n => n.id)
       .join("text").attr("class", "label").text(n => n.id)
-      .attr("x", n => n.x).attr("y", n => n.y - radius(n) - labelGap);   // the simulation may be at rest, so place them now
+      .attr("opacity", n => !query || matches.has(n) ? 1 : 0.15);
+    placeLabels();   // the simulation may be at rest, so place them now
+  }
+
+  // labels are placed one by one, the strongest node first (search matches before everything), so a
+  // large node always gets its label. A label goes above its node; when that spot overlaps a label already
+  // placed, it tries below, right and left, then the same a little further out. When no spot is free the
+  // label is hidden, except for search matches, which then go above their node anyway. The box of a label is
+  // estimated from its number of characters, which is close enough and fast enough for every tick
+  function placeLabels() {
+    const font = LABEL_SIZE * Math.pow(zoomK, LABEL_ZOOM - 1);
+    const h = font;
+    // the community badges are taken already, so no label is put underneath one
+    const placed = arranged && hullSel ? hullSel.data().filter(d => d.hull).map(d => {
+      const [x, y] = d3.least(d.hull, p => p[1]);
+      return { x0: x - 14, x1: x + 14, y0: y - 30, y1: y - 2 };
+    }) : [];
+    const free = b => !placed.some(p => b.x0 < p.x1 && p.x0 < b.x1 && b.y0 < p.y1 && p.y0 < b.y1);
+    d3.sort(labelSel.data(), (a, b) => (matches.has(b) - matches.has(a)) || (b.strength - a.strength)).forEach(n => {
+      const w = 0.62 * font * n.id.length, r = radius(n) + labelGap;
+      // x, y = where the text is anchored (y is the baseline); box = the space it takes. Close to the node
+      // first (above, below, right, left), then the same four a little further out
+      const spots = [0, 0.9 * h].flatMap(e => [
+        { x: n.x, y: n.y - r - e, anchor: "middle", box: { x0: n.x - w / 2, x1: n.x + w / 2, y0: n.y - r - e - h, y1: n.y - r - e } },
+        { x: n.x, y: n.y + r + e + 0.8 * h, anchor: "middle", box: { x0: n.x - w / 2, x1: n.x + w / 2, y0: n.y + r + e, y1: n.y + r + e + h } },
+        { x: n.x + r, y: n.y + 0.35 * h + (e ? -h : 0), anchor: "start", box: { x0: n.x + r, x1: n.x + r + w, y0: n.y - 0.5 * h - (e ? h : 0), y1: n.y + 0.5 * h - (e ? h : 0) } },
+        { x: n.x - r, y: n.y + 0.35 * h + (e ? h : 0), anchor: "end", box: { x0: n.x - r - w, x1: n.x - r, y0: n.y - 0.5 * h + (e ? h : 0), y1: n.y + 0.5 * h + (e ? h : 0) } },
+      ]);
+      const spot = spots.find(sp => free(sp.box)) || (matches.has(n) ? spots[0] : null);
+      n.label = spot;
+      if (spot) placed.push(spot.box);
+    });
+    labelSel.attr("display", n => n.label ? null : "none")
+      .filter(n => n.label)
+      .attr("x", n => n.label.x).attr("y", n => n.label.y).style("text-anchor", n => n.label.anchor);
   }
 
   // --- the full network, drawn faintly on a canvas behind the svg. It is not part of the simulation: the
@@ -288,15 +398,160 @@ d3.json("network.json").then(data => {
 
   sim.on("tick", () => {
     drawFull();
-    linkSel.attr("x1", l => l.source.x).attr("y1", l => l.source.y).attr("x2", l => l.target.x).attr("y2", l => l.target.y);
+    linkSel.attr("d", linkPath);
     nodeSel.attr("cx", n => n.x).attr("cy", n => n.y);
-    labelSel.attr("x", n => n.x).attr("y", n => n.y - radius(n) - labelGap);
+    drawHulls();
+    placeLabels();
   });
+
+  // --- arrange by group. The groups are laid out first, as discs in a small simulation of their own:
+  // discs never overlap (collide), groups that share many pairs are pulled together (link), and a weak pull
+  // to the middle keeps the picture round. Then every node is held in its group's disc (setForces)
+  function arrange(activeNodes, activeLinks) {
+    const supers = [...d3.group(activeNodes, group)].map(([g, ms]) => {
+      const old = centres.get(g);
+      const r = GROUP_ROOM * Math.sqrt(d3.sum(ms, n => (radius(n) + NODE_ROOM) ** 2));
+      return old ? { id: g, r, x: old.x, y: old.y } : { id: g, r };   // new groups start on d3's spiral
+    });
+    const pairs = new Map();   // "a|b" -> number of pairs between groups a and b
+    activeLinks.forEach(l => {
+      const a = group(l.source), b = group(l.target);
+      if (a === b) return;
+      const key = a < b ? a + "|" + b : b + "|" + a;
+      if (!pairs.has(key)) pairs.set(key, { source: a < b ? a : b, target: a < b ? b : a, w: 0 });
+      pairs.get(key).w++;
+    });
+    const superLinks = [...pairs.values()], maxW = d3.max(superLinks, l => l.w) || 1;
+    const s = d3.forceSimulation(supers)
+      .force("link", d3.forceLink(superLinks).id(d => d.id)
+        .distance(l => l.source.r + l.target.r + GROUP_GAP).strength(l => 0.4 * Math.sqrt(l.w / maxW)))
+      .force("collide", d3.forceCollide(d => d.r + GROUP_GAP / 2).strength(1).iterations(4))
+      .force("x", d3.forceX().strength(0.04)).force("y", d3.forceY().strength(0.04))
+      .stop();
+    for (let i = 0; i < 500; i++) s.tick();
+    centres.clear();
+    supers.forEach(d => centres.set(d.id, d));
+  }
+
+  // the node forces: the free layout, or (arranged) every node pulled to and held in its group's disc,
+  // where only pairs inside a group pull nodes together, so the big hubs cannot drag groups into each other
+  function setForces() {
+    if (arranged) {
+      sim.force("link").distance(l => between(l) ? 200 : 30).strength(l => between(l) ? 0 : 0.3);
+      sim.force("charge").strength(-50).distanceMax(150);
+      sim.force("x").x(n => centres.get(group(n)).x).strength(0.12);
+      sim.force("y").y(n => centres.get(group(n)).y).strength(0.12);
+      sim.force("contain", contain);
+    } else {
+      sim.force("link").distance(60).strength(0.15);
+      sim.force("charge").strength(-120).distanceMax(Infinity);
+      sim.force("x").x(0).strength(0.04);
+      sim.force("y").y(0).strength(0.04);
+      sim.force("contain", null);
+    }
+  }
+  function contain() {   // pushes a node back when it leaves its disc
+    for (const n of sim.nodes()) {
+      const c = centres.get(group(n));
+      if (!c) continue;
+      const dx = n.x - c.x, dy = n.y - c.y, d = Math.hypot(dx, dy), max = c.r - radius(n);
+      if (d > max && d > 0) { const k = 0.5 * (d - max) / d; n.vx -= dx * k; n.vy -= dy * k; }
+    }
+  }
+
+  // a pair inside a group is a straight line. A pair between two groups (when arranged) is bundled: it curves
+  // through the facing edges of the two discs, so the pairs between the same two groups merge into one band
+  function linkPath(l) {
+    const a = l.source, b = l.target;
+    if (between(l)) {
+      const ca = centres.get(group(a)), cb = centres.get(group(b));
+      const dx = cb.x - ca.x, dy = cb.y - ca.y, d = Math.hypot(dx, dy) || 1;
+      return `M${a.x},${a.y}C${ca.x + dx / d * ca.r},${ca.y + dy / d * ca.r} ${cb.x - dx / d * cb.r},${cb.y - dy / d * cb.r} ${b.x},${b.y}`;
+    }
+    return `M${a.x},${a.y}L${b.x},${b.y}`;
+  }
+
+  // the outline of a group: the convex hull of a ring around each of its nodes, drawn as a smooth curve
+  const RING = d3.range(12).map(i => [Math.cos(i * Math.PI / 6), Math.sin(i * Math.PI / 6)]);
+  const hullLine = d3.line().curve(d3.curveCatmullRomClosed.alpha(0.5));
+  function drawHulls() {
+    if (!arranged) return;
+    hullSel.attr("d", d => {
+      d.hull = d3.polygonHull(d.members.flatMap(n => RING.map(([cx, cy]) =>
+        [n.x + cx * (radius(n) + HULL_PAD), n.y + cy * (radius(n) + HULL_PAD)])));
+      return hullLine(d.hull);
+    });
+    // the badge sits just above the top of its hull
+    badgeSel.attr("transform", d => { const top = d3.least(d.hull, p => p[1]); return `translate(${top[0]},${top[1] - 16})`; });
+  }
+
+  // --- export: the network as an SVG file, as laid out now, but without the zoom, the panels and the
+  // dark theme. Colours that come from CSS variables are written out, so the file looks the same anywhere
+  function exportSvg() {
+    const LIGHT = { "--bg": "#ffffff", "--text": "#222222", "--halo": "#ffffff" };
+    const box = zoomLayer.node().getBBox(), pad = 20;
+    const clone = zoomLayer.node().cloneNode(true);
+    clone.removeAttribute("transform");
+    clone.querySelectorAll("*").forEach(el => [...el.attributes].forEach(a => {
+      if (a.value.includes("var(")) el.setAttribute(a.name, a.value.replace(/var\((--[a-z]+)\)/g, (_, v) => LIGHT[v]));
+    }));
+    const out = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    out.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    out.setAttribute("viewBox", [box.x - pad, box.y - pad, box.width + 2 * pad, box.height + 2 * pad].join(" "));
+    out.setAttribute("width", box.width + 2 * pad);
+    out.setAttribute("height", box.height + 2 * pad);
+    const style = document.createElementNS(out.namespaceURI, "style");
+    style.textContent = `text { font-family: system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; }
+      .label { paint-order: stroke; stroke: ${LIGHT["--halo"]}; fill: ${LIGHT["--text"]}; text-anchor: middle; stroke-linejoin: round; }
+      .badge text { font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+      .badge text.num { fill: #fff; font-size: 12px; }
+      .badge text.name { fill: ${LIGHT["--text"]}; font-size: 14px; paint-order: stroke; stroke: ${LIGHT["--halo"]}; stroke-width: 4px; }`;
+    out.append(style, clone);
+    const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(out)], { type: "image/svg+xml" }));
+    const a = Object.assign(document.createElement("a"), { href: url, download: `backbone-${mode}-delta${curDelta}.svg` });
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function applySearch() {
+    matches = new Set(query ? shown.filter(n => n.id.toLocaleLowerCase("da").includes(query)) : []);
+    nodeSel.classed("match", n => matches.has(n));
+    updateLabels();
+    restyle();
+    // a match outside the backbone at this δ (or in a hidden group) is not drawn, so say so
+    const offScreen = query ? nodes.filter(n => !matches.has(n) && n.id.toLocaleLowerCase("da").includes(query)).length : 0;
+    const names = d3.sort(matches, n => -n.strength).map(n => n.id);
+    document.getElementById("search-note").textContent = !query ? "" :
+      (matches.size ? `${matches.size} match${matches.size > 1 ? "es" : ""}: ${names.slice(0, 5).join(", ")}${names.length > 5 ? ", …" : ""}` : "no match")
+      + (offScreen ? ` (${offScreen} more not shown at this δ / filter)` : "");
+  }
+
+  // the resting look: everything at full strength, or the matches and their pairs when searching
+  function restyle() {
+    if (!query) {
+      nodeSel.attr("opacity", 1); linkSel.attr("stroke-opacity", linkOpacity); labelSel.attr("opacity", 1);
+      return;
+    }
+    nodeSel.attr("opacity", n => matches.has(n) ? 1 : 0.15);
+    labelSel.attr("opacity", n => matches.has(n) ? 1 : 0.15);
+    linkSel.attr("stroke-opacity", l => matches.has(l.source) || matches.has(l.target) ? linkOpacity(l) : 0.03);
+  }
+
+  // zoom so that every match is on screen (a single match is shown at zoom 3)
+  function zoomToMatches() {
+    if (!matches.size) return;
+    const xs = [...matches].map(n => n.x), ys = [...matches].map(n => n.y);
+    const [x0, x1] = d3.extent(xs), [y0, y1] = d3.extent(ys);
+    const k = Math.max(0.2, Math.min(3, 0.8 * Math.min(innerWidth / (x1 - x0 + 1), innerHeight / (y1 - y0 + 1))));
+    // the viewBox puts 0,0 in the middle of the screen, so moving the box centre there is just -k * centre
+    svg.transition().duration(600).call(zoom.transform,
+      d3.zoomIdentity.translate(-k * (x0 + x1) / 2, -k * (y0 + y1) / 2).scale(k));
+  }
 
   function highlight(n, event) {
     if (!n) {
       tooltip.style("opacity", 0);
-      nodeSel.attr("opacity", 1); linkSel.attr("stroke-opacity", 0.3); labelSel.attr("opacity", 1);
+      restyle();   // back to the search highlight, if there is one
       return;
     }
     const near = new Set([n.id]);
@@ -344,7 +599,7 @@ d3.json("network.json").then(data => {
   };
   resize(); addEventListener("resize", resize);
 
-  // the slider is logarithmic, so its raw value is never exactly 32. δ is rounded to a whole number: the
+  // the slider is logarithmic, so its raw value is never exactly 72. δ is rounded to a whole number: the
   // communities in network.json are computed for each whole δ, and what is shown is what is filtered on
   const read = () => Math.round(Math.pow(10, +slider.value));
   const reset = document.getElementById("reset");
@@ -353,11 +608,27 @@ d3.json("network.json").then(data => {
   document.getElementById("all").addEventListener("click", () => { hidden[mode].clear(); update(curDelta); });
   document.getElementById("none").addEventListener("click", () => { legendKeys.forEach(g => hidden[mode].add(g)); update(curDelta); });
   document.getElementById("unpin").addEventListener("click", () => { [...pinned].forEach(unpin); });
+  const arrangeBox = document.getElementById("arrange");
+  arrangeBox.checked = arranged;
+  arrangeBox.addEventListener("change", () => { arranged = arrangeBox.checked; update(curDelta); });
+  document.getElementById("export").addEventListener("click", exportSvg);
+  // labelled share of each group (when arranged): the strongest ingredients of every group, before the overlap check
+  const perGroup = document.getElementById("per-group");
+  const showPerGroup = () => { document.getElementById("per-group-value").textContent = Math.round(labelShare * 100) + "%"; };
+  perGroup.value = labelShare * 100; showPerGroup();
+  perGroup.addEventListener("input", () => { labelShare = +perGroup.value / 100; showPerGroup(); updateLabels(); });
   fullBox.checked = false;   // off at load, whatever the browser restored
   fullBox.addEventListener("change", refreshFull);
   document.querySelectorAll("input[name=mode]").forEach(r => {
     r.checked = r.value === mode;   // the browser can restore the radio choice from before a refresh; mode is the truth
     r.addEventListener("change", () => { mode = r.value; update(curDelta); });
+  });
+  const search = document.getElementById("search");
+  search.value = "";   // the browser may restore the text from before a refresh
+  search.addEventListener("input", () => { query = search.value.trim().toLocaleLowerCase("da"); applySearch(); });
+  search.addEventListener("keydown", e => {
+    if (e.key === "Enter") zoomToMatches();
+    if (e.key === "Escape") { search.value = ""; query = ""; applySearch(); search.blur(); }
   });
   slider.addEventListener("input", () => update(read()));
   update(read());
