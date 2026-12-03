@@ -23,6 +23,7 @@ dependencies = [
     "playwright>=1.64.0",
     "plotly>=7.1.0",
     "pre-commit>=4.6.2",
+    "pyproj>=3.8.0",
     "python-dotenv>=1.2.3",
     "scikit-learn>=1.9.1",
     "seaborn>=0.13.2",
