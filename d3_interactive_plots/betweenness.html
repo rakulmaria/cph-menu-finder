@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bridging ingredients in the backbone</title>
+<!--
+  The ingredients with the highest betweenness in the NC backbone (δ = 72), shown in one network: the bridging
+  ingredients and their neighbours are coloured by Leiden community, the rest of the backbone is drawn in grey
+  behind them. A high betweenness with few neighbours means the ingredient links groups that otherwise have little
+  to do with each other, and the colours of its neighbours show which groups.
+  By default the communities are arranged in discs exactly as network.html's "arrange by group" places them at δ = 72,
+  so every bridge sits where it is in that network; untick "arrange by community" for a free force layout.
+  Data: network.json (the same file as network.html). Betweenness is computed here in the browser, on the
+  unweighted backbone, normalised like networkx.betweenness_centrality, so the values match the notebook.
+  "export SVG" saves the network as it is laid out, without the panels, for the report.
+  Serve this folder and open it:  python3 -m http.server 8000
+-->
+<style>
+  :root {
+    --bg: #fafaf8; --panel: rgba(255,255,255,0.92); --text: #222; --muted: #666; --border: #ddd;
+    --halo: #fafaf8; --context: #c8c8c8; --edge: #555;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #16181c; --panel: rgba(30,33,38,0.92); --text: #e8e8e8; --muted: #9aa; --border: #3a3f46;
+            --halo: #16181c; --context: #4a4f57; --edge: #bbb; }
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+               font: 14px/1.4 system-ui, -apple-system, sans-serif; overflow: hidden; }
+  svg { position: relative; z-index: 1; width: 100vw; height: 100vh; display: block; cursor: grab; }
+  svg:active { cursor: grabbing; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+           padding: 12px 14px; backdrop-filter: blur(4px); }
+  #sidebar { z-index: 2; position: fixed; top: 16px; left: 16px; bottom: 40px; width: 280px; display: flex;
+             flex-direction: column; gap: 12px; pointer-events: none; }
+  #sidebar .panel { pointer-events: auto; }
+  #controls h1 { font-size: 15px; margin: 0 0 10px; }
+  #controls label { display: flex; justify-content: space-between; align-items: baseline; }
+  #bc-value { font-variant-numeric: tabular-nums; font-weight: 600; }
+  input[type=range] { width: 100%; margin: 6px 0 2px; }
+  .scale { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; }
+  #stats { margin-top: 10px; color: var(--muted); font-size: 13px; }
+  #stats b { color: var(--text); }
+  #search { width: 100%; box-sizing: border-box; font: inherit; color: var(--text); background: var(--bg);
+            border: 1px solid var(--border); border-radius: 4px; padding: 3px 6px; margin-top: 4px; }
+  #search:focus { outline: none; border-color: var(--muted); }
+  #search-note { color: var(--muted); font-size: 12px; min-height: 1.4em; margin-bottom: 8px; }
+  #controls label.check { justify-content: flex-start; gap: 6px; margin-top: 8px; cursor: pointer; }
+  button { font: inherit; font-size: 12px; color: var(--text); background: none; border: 1px solid var(--border);
+           border-radius: 4px; padding: 1px 8px; cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  #export { margin-top: 10px; }
+  /* the bridges and the communities share what is left of the sidebar, each scrolling on its own */
+  #bridges, #legend { font-size: 12px; overflow-y: auto; min-height: 0; flex: 0 1 auto; }
+  #bridges .head, #legend .head { margin-bottom: 6px; }
+  .row { display: flex; align-items: center; gap: 6px; padding: 1px 0; cursor: pointer; user-select: none; }
+  .row i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .row .txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .row .num { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .row:hover .txt { text-decoration: underline; }
+  .row.on .txt { font-weight: 700; }
+  .row.off { opacity: 0.35; }
+  .row input { margin: 0; flex: none; cursor: pointer; }   /* untick a bridge to treat it as an ordinary ingredient */
+  #tooltip { position: fixed; background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+             pointer-events: none; opacity: 0; font-size: 12px; padding: 6px 8px; z-index: 5; }
+  .label { pointer-events: none; paint-order: stroke; stroke: var(--halo); fill: var(--text); stroke-linejoin: round; }
+  .label.bridge { font-weight: 700; }
+  /* betweenness and degree, under the name of a bridge, set like LaTeX maths: symbols (C, b) in italic,
+     numbers and operator names (deg) upright */
+  .label .sub { font-weight: 400; fill: var(--text); font-family: "Latin Modern Math", "STIX Two Math", "Cambria Math", "Times New Roman", serif; }
+  .label .sub .var { font-style: italic; }
+  .mark { pointer-events: none; }
+  .hull { pointer-events: none; }
+  .hint { z-index: 2; position: fixed; bottom: 12px; left: 16px; color: var(--muted); font-size: 12px; }
+  @media (max-width: 640px) { #sidebar { width: auto; right: 16px; } #legend, #bridges { display: none; } }
+</style>
+</head>
+<body>
+<svg id="chart"></svg>
+
+<div id="sidebar">
+<div id="controls" class="panel">
+  <h1>Bridging ingredients · δ = 72</h1>
+  <input id="search" type="search" placeholder="Find ingredient, e.g. eddike" autocomplete="off" spellcheck="false">
+  <div id="search-note"></div>
+  <label for="bc">Betweenness above <span id="bc-value"></span></label>
+  <input id="bc" type="range" min="0.02" step="0.005" autocomplete="off">
+  <div class="scale"><span>more bridges</span><span>fewer bridges</span></div>
+  <div id="stats"></div>
+  <label class="check"><input id="context" type="checkbox" checked autocomplete="off"> Show the rest of the backbone</label>
+  <label class="check"><input id="arrange" type="checkbox" checked autocomplete="off"> Arrange by community, as in network.html</label>
+  <button id="export" title="Save the network as an SVG file, without the panels">export SVG</button>
+</div>
+<div id="bridges" class="panel">
+  <div class="head"><b>Bridges</b> <span class="num">betweenness · degree · other communities</span><br><span class="num">untick to leave a bridge out · click a name to zoom to it</span></div>
+  <div id="bridge-rows"></div>
+</div>
+<div id="legend" class="panel">
+  <div class="head"><b>Community (Leiden)</b></div>
+  <div id="cats"></div>
+</div>
+</div>
+<div id="tooltip" class="panel"></div>
+<div class="hint">ring = the other communities a bridge links to · click a bridge to show only its neighbours · click a community to dim it · hover to highlight · scroll to zoom · drag a node to move it</div>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script>
+const DELTA = 72;
+const DEFAULT_BC = 0.06;     // the ingredients above this betweenness are the bridges
+const MAX_NODE_SIZE = 40;    // node diameter = MAX_NODE_SIZE * sqrt(strength / max strength) + MIN_NODE_SIZE px, as in network.html
+const MIN_NODE_SIZE = 2;
+const MIN_BRIDGE_SIZE = 18;  // a bridge is drawn at least this wide, so a weak bridge is still easy to see
+const MAX_EDGE_WIDTH = 12;   // edge width = MAX_EDGE_WIDTH * sqrt(nij / max nij) + MIN_EDGE_WIDTH px
+const MIN_EDGE_WIDTH = 1.5;  // so the weakest pairs are still visible (network.html uses 10 and 0.3)
+const LABEL_SIZE = 13;       // label size in px at zoom 1 (bridges get BRIDGE_LABEL × this)
+const BRIDGE_LABEL = 1.35;
+const LABEL_OUTLINE = 0.12;  // the outline around a label (in the background colour), as a share of the label size
+const SUB_LABEL = 0.9;       // the betweenness and degree line under a bridge's name, as a share of the name's size
+const LABEL_ZOOM = 0.5;      // on-screen label size grows as zoom^LABEL_ZOOM, as in network.html
+// around every bridge: one coloured segment per OTHER community it has a neighbour in
+const RING_GAP = 3;          // px of empty space between the node and the ring (nothing is drawn there, so it is see-through)
+const RING_WIDTH = 6;        // px
+// free layout (arrange unticked): how tightly the network is packed. network.html uses 60, -120 and 0.04; tighter here,
+// so the bridges and their neighbours sit closer together. Lower LINK_DISTANCE, a weaker (less negative) CHARGE or a
+// higher GRAVITY pack it tighter
+const LINK_DISTANCE = 40;
+const CHARGE = -60;
+const GRAVITY = 0.07;
+// arranged layout: every community gets a disc, placed exactly as network.html places them at δ = 72 (same sizes, same
+// forces, same order), so the bridges sit where they are in that network. The discs are sized for network.html's
+// nodes; if MAX_NODE_SIZE here is made larger, scale the arrangement up with ARRANGE_SCALE so the nodes still fit
+const ORIGINAL_NODE_SIZE = 40;   // network.html's MAX_NODE_SIZE (and its + 2 px)
+const GROUP_GAP = 40, GROUP_ROOM = 1.6, NODE_ROOM = 6;   // as in network.html
+const ARRANGE_SCALE = 1;
+const HULL_PAD = 8;              // px between a node and the outline of its community
+const PALETTE = d3.schemeTableau10.concat(d3.schemeSet2);   // as in network.html: biggest community first, the rest grey
+const communityColor = c => PALETTE[c] || "#999";
+
+const svg = d3.select("#chart");
+const tooltip = d3.select("#tooltip");
+
+d3.json("network.json").then(data => {
+  const idx = DELTA - data.deltas[0];
+
+  // --- the backbone at δ = 72: a pair is kept when z > δ, as in backboning.thresholding
+  const raw = data.links.filter(l => l.z > DELTA);
+  const inBackbone = new Set(raw.flatMap(l => [l.source, l.target]));
+  const nodes = data.nodes.filter(n => inBackbone.has(n.id))
+    .map(n => ({ id: n.id, category: n.category, community: n.communities.leiden[idx], nbrs: new Set(), strength: 0 }));
+  const byId = new Map(nodes.map(n => [n.id, n]));
+  const links = raw.map(l => ({ source: byId.get(l.source), target: byId.get(l.target), nij: l.nij }));
+  links.forEach(l => {
+    l.source.nbrs.add(l.target); l.target.nbrs.add(l.source);
+    l.source.strength += l.nij; l.target.strength += l.nij;
+  });
+  const maxStrength = d3.max(nodes, n => n.strength);
+  // the communities other than its own that an ingredient has a neighbour in
+  nodes.forEach(n => { n.others = d3.sort(new Set([...n.nbrs].map(m => m.community).filter(c => c !== n.community))); });
+  const maxNij = d3.max(data.links, l => l.nij);
+  const width = l => MAX_EDGE_WIDTH * Math.sqrt(l.nij / maxNij) + MIN_EDGE_WIDTH;
+  const baseRadius = n => (MAX_NODE_SIZE * Math.sqrt(n.strength / maxStrength) + MIN_NODE_SIZE) / 2;
+
+  // --- betweenness (Brandes), unweighted, normalised by (n-1)(n-2) like networkx for an undirected graph
+  (function brandes() {
+    nodes.forEach(n => { n.bc = 0; });
+    for (const s of nodes) {
+      const stack = [], pred = new Map(), sigma = new Map([[s, 1]]), dist = new Map([[s, 0]]);
+      const queue = [s];
+      for (let h = 0; h < queue.length; h++) {
+        const v = queue[h];
+        stack.push(v);
+        for (const w of v.nbrs) {
+          if (!dist.has(w)) { dist.set(w, dist.get(v) + 1); queue.push(w); sigma.set(w, 0); pred.set(w, []); }
+          if (dist.get(w) === dist.get(v) + 1) { sigma.set(w, sigma.get(w) + sigma.get(v)); pred.get(w).push(v); }
+        }
+      }
+      const delta = new Map(stack.map(v => [v, 0]));
+      while (stack.length) {
+        const w = stack.pop();
+        if (w === s) continue;
+        for (const v of pred.get(w)) delta.set(v, delta.get(v) + sigma.get(v) / sigma.get(w) * (1 + delta.get(w)));
+        w.bc += delta.get(w);
+      }
+    }
+    const scale = 1 / ((nodes.length - 1) * (nodes.length - 2));
+    nodes.forEach(n => { n.bc *= scale; });
+  })();
+  const ranked = d3.sort(nodes, n => -n.bc);
+
+  // --- state
+  let threshold = DEFAULT_BC, showContext = true, arranged = true;
+  let selected = null;               // a bridge clicked in the list: only it and its neighbours are highlighted
+  let hovered = null;
+  const dimmed = new Set();          // communities clicked off in the legend
+  const excluded = new Set();        // bridges unticked in the list: drawn as ordinary ingredients
+  let query = "", matches = new Set();
+  let bridges = new Set(), near = new Set();   // near = the bridges and every neighbour of a bridge
+  let role = n => bridges.has(n) ? "bridge" : near.has(n) ? "nbr" : "other";
+  const radius = n => bridges.has(n) ? Math.max(baseRadius(n), MIN_BRIDGE_SIZE / 2) : baseRadius(n);
+
+  // --- drawing layers, zoom (0,0 is the middle of the screen, as in network.html)
+  const zoomLayer = svg.append("g");
+  const hullLayer = zoomLayer.append("g");
+  const linkLayer = zoomLayer.append("g").attr("stroke-linecap", "round").attr("fill", "none");
+  const nodeLayer = zoomLayer.append("g");
+  const markLayer = zoomLayer.append("g");
+  const labelLayer = zoomLayer.append("g");
+  let zoomK = 1;
+  const zoom = d3.zoom().scaleExtent([0.2, 8]);
+  svg.call(zoom.on("zoom", e => { zoomLayer.attr("transform", e.transform); zoomK = e.transform.k; placeLabels(); }));
+  const resize = () => svg.attr("viewBox", [-innerWidth / 2, -innerHeight / 2, innerWidth, innerHeight]);
+  resize(); addEventListener("resize", resize);
+
+  const sim = d3.forceSimulation()
+    .force("link", d3.forceLink().distance(LINK_DISTANCE).strength(0.15))
+    .force("charge", d3.forceManyBody().strength(CHARGE))
+    .force("collide", d3.forceCollide(n => radius(n) + 1.5))
+    .force("x", d3.forceX().strength(GRAVITY))
+    .force("y", d3.forceY().strength(GRAVITY))
+    .on("tick", ticked);
+
+  // --- the community discs of network.html's "arrange by group", computed once from the whole backbone (so they do
+  // not move when the rest of the backbone is hidden). Same steps as arrange() in network.html: a disc per community
+  // with an area for its nodes, pulled together by the pairs between communities, pushed apart by collisions
+  const centres = new Map();   // community -> {x, y, r}
+  (function arrange() {
+    const originalRadius = n => (ORIGINAL_NODE_SIZE * Math.sqrt(n.strength / maxStrength) + 2) / 2;
+    const supers = [...d3.group(nodes, n => n.community)].map(([c, ms]) =>
+      ({ id: c, r: GROUP_ROOM * Math.sqrt(d3.sum(ms, n => (originalRadius(n) + NODE_ROOM) ** 2)) }));
+    const pairs = new Map();
+    links.forEach(l => {
+      const a = l.source.community, b = l.target.community;
+      if (a === b) return;
+      const key = a < b ? a + "|" + b : b + "|" + a;
+      if (!pairs.has(key)) pairs.set(key, { source: a < b ? a : b, target: a < b ? b : a, w: 0 });
+      pairs.get(key).w++;
+    });
+    const superLinks = [...pairs.values()], maxW = d3.max(superLinks, l => l.w) || 1;
+    const s = d3.forceSimulation(supers)
+      .force("link", d3.forceLink(superLinks).id(d => d.id)
+        .distance(l => l.source.r + l.target.r + GROUP_GAP).strength(l => 0.4 * Math.sqrt(l.w / maxW)))
+      .force("collide", d3.forceCollide(d => d.r + GROUP_GAP / 2).strength(1).iterations(4))
+      .force("x", d3.forceX().strength(0.04)).force("y", d3.forceY().strength(0.04))
+      .stop();
+    for (let i = 0; i < 500; i++) s.tick();
+    supers.forEach(d => centres.set(d.id, { x: d.x * ARRANGE_SCALE, y: d.y * ARRANGE_SCALE, r: d.r * ARRANGE_SCALE }));
+    // every node starts inside its disc, as in network.html (same seed, same order)
+    const rand = d3.randomLcg(42);
+    nodes.forEach(n => { const c = centres.get(n.community); n.x = c.x + (rand() - 0.5) * c.r; n.y = c.y + (rand() - 0.5) * c.r; });
+  })();
+
+  // a pair between two communities, when arranged
+  const between = l => arranged && l.source.community !== l.target.community;
+
+  // the node forces, as setForces in network.html: the free layout, or every node held in its community's disc,
+  // where only pairs inside a community pull nodes together
+  function setForces() {
+    if (arranged) {
+      sim.force("link").distance(l => between(l) ? 200 : 30).strength(l => between(l) ? 0 : 0.3);
+      sim.force("charge").strength(-50).distanceMax(150);
+      sim.force("x").x(n => centres.get(n.community).x).strength(0.12);
+      sim.force("y").y(n => centres.get(n.community).y).strength(0.12);
+      sim.force("contain", contain);
+    } else {
+      sim.force("link").distance(LINK_DISTANCE).strength(0.15);
+      sim.force("charge").strength(CHARGE).distanceMax(Infinity);
+      sim.force("x").x(0).strength(GRAVITY);
+      sim.force("y").y(0).strength(GRAVITY);
+      sim.force("contain", null);
+    }
+  }
+  function contain() {   // pushes a node back when it leaves its disc
+    for (const n of sim.nodes()) {
+      const c = centres.get(n.community);
+      const dx = n.x - c.x, dy = n.y - c.y, d = Math.hypot(dx, dy), max = c.r - radius(n);
+      if (d > max && d > 0) { const k = 0.5 * (d - max) / d; n.vx -= dx * k; n.vy -= dy * k; }
+    }
+  }
+
+  // as in network.html: a pair between two communities (when arranged) curves through the facing edges of the two
+  // discs, so the pairs between the same two communities merge into one band
+  function linkPath(l) {
+    const a = l.source, b = l.target;
+    if (between(l)) {
+      const ca = centres.get(a.community), cb = centres.get(b.community);
+      const dx = cb.x - ca.x, dy = cb.y - ca.y, d = Math.hypot(dx, dy) || 1;
+      return `M${a.x},${a.y}C${ca.x + dx / d * ca.r},${ca.y + dy / d * ca.r} ${cb.x - dx / d * cb.r},${cb.y - dy / d * cb.r} ${b.x},${b.y}`;
+    }
+    return `M${a.x},${a.y}L${b.x},${b.y}`;
+  }
+
+  // the outline of every community on screen (when arranged): the hull of a ring around each of its nodes. Coloured
+  // for the communities of the bridges and their neighbours, grey for the rest
+  const RING = d3.range(12).map(i => [Math.cos(i * Math.PI / 6), Math.sin(i * Math.PI / 6)]);
+  const hullLine = d3.line().curve(d3.curveCatmullRomClosed.alpha(0.5));
+  let hullSel;
+  function drawHulls() {
+    const groups = arranged ? [...d3.group(shownNodes, n => n.community)].map(([c, members]) => ({ c, members })) : [];
+    const coloured = new Set([...near].map(n => n.community));
+    hullSel = hullLayer.selectAll("path").data(groups, d => d.c).join("path").attr("class", "hull")
+      .attr("fill", d => coloured.has(d.c) ? communityColor(d.c) : "var(--context)").attr("fill-opacity", 0.07)
+      .attr("stroke", d => coloured.has(d.c) ? communityColor(d.c) : "var(--context)").attr("stroke-opacity", 0.5)
+      .attr("stroke-width", 1.2)
+      .attr("d", d => hullLine(d3.polygonHull(d.members.flatMap(n => RING.map(([cx, cy]) =>
+        [n.x + cx * (radius(n) + HULL_PAD), n.y + cy * (radius(n) + HULL_PAD)])))));
+  }
+
+  let linkSel, nodeSel, markSel, labelSel, shownNodes = [], shownLinks = [], candidates = [];
+
+  function update() {
+    candidates = ranked.filter(n => n.bc > threshold);   // every ingredient above the threshold, ticked or not
+    bridges = new Set(candidates.filter(n => !excluded.has(n)));
+    if (selected && !bridges.has(selected)) selected = null;
+    near = new Set([...bridges].flatMap(b => [b, ...b.nbrs]));
+    shownNodes = showContext ? nodes : nodes.filter(n => near.has(n));
+    const shown = new Set(shownNodes);
+    shownLinks = links.filter(l => shown.has(l.source) && shown.has(l.target));
+
+    // bridges on top, then their neighbours, then the rest
+    const order = { bridge: 2, nbr: 1, other: 0 };
+    linkSel = linkLayer.selectAll("path").data(d3.sort(shownLinks, l => linkRank(l)), l => l.source.id + "|" + l.target.id)
+      .join("path").attr("stroke-width", width).order();
+    nodeSel = nodeLayer.selectAll("circle").data(d3.sort(shownNodes, n => order[role(n)]), n => n.id)
+      .join(enter => enter.append("circle")
+        .on("mouseover", (e, n) => { hovered = n; restyle(); showTip(e, n); })
+        .on("mousemove", moveTip)
+        .on("mouseout", () => { hovered = null; restyle(); tooltip.style("opacity", 0); })
+        .on("click", (e, n) => { if (bridges.has(n)) select(n); })
+        // a dragged node stays where it is dropped
+        .call(d3.drag()
+          .on("start", e => { if (!e.active) sim.alphaTarget(0.2).restart(); e.subject.fx = e.subject.x; e.subject.fy = e.subject.y; })
+          .on("drag", e => { e.subject.fx = e.x; e.subject.fy = e.y; })
+          .on("end", e => { if (!e.active) sim.alphaTarget(0); })))
+      .attr("class", n => role(n) === "bridge" ? "bridge" : null)
+      .attr("r", radius)
+      .order();
+
+    // the ring of other communities around every bridge
+    markSel = markLayer.selectAll("g.mark").data([...bridges], n => n.id)
+      .join(enter => enter.append("g").attr("class", "mark"));
+    drawRings();
+
+    sim.nodes(shownNodes);
+    sim.force("link").links(shownLinks);
+    setForces();
+    sim.force("collide").radius(n => radius(n) + 1.5);
+    sim.alpha(0.6).restart();
+
+    document.getElementById("bc-value").textContent = threshold.toFixed(3);
+    document.getElementById("stats").innerHTML =
+      `<b>${bridges.size}</b> bridges · <b>${near.size - bridges.size}</b> neighbours<br>` +
+      `backbone: ${nodes.length} ingredients, ${links.length} pairs`;
+    bridgeList(); legend(); applySearch();
+  }
+
+  // a pair touching a bridge matters most, a pair between two neighbours less, the rest is context
+  const linkRank = l => bridges.has(l.source) || bridges.has(l.target) ? 2 : near.has(l.source) && near.has(l.target) ? 1 : 0;
+
+  // the resting look, then on top of it: the selected bridge, the hovered node, the search
+  function restyle() {
+    const focus = hovered || selected;
+    const ring = focus ? new Set([focus, ...focus.nbrs]) : null;
+    const lit = n => (!ring || ring.has(n)) && (!query || matches.has(n) || ring) && !dimmed.has(n.community);
+    nodeSel
+      .attr("fill", n => near.has(n) ? communityColor(n.community) : "var(--context)")
+      .attr("opacity", n => {
+        if (!near.has(n)) return ring && ring.has(n) ? 0.9 : 0.6;
+        return lit(n) ? 1 : 0.12;
+      });
+    markSel.attr("opacity", n => lit(n) ? 1 : 0.12);
+    linkSel
+      .attr("stroke", l => linkRank(l) ? "var(--edge)" : "var(--context)")
+      .attr("stroke-opacity", l => {
+        if (focus) return l.source === focus || l.target === focus ? 0.7 : ring.has(l.source) && ring.has(l.target) ? 0.3 : 0.03;
+        if (query) return matches.has(l.source) || matches.has(l.target) ? 0.6 : 0.04;
+        if (dimmed.has(l.source.community) || dimmed.has(l.target.community)) return 0.04;
+        return [0.25, 0.2, 0.5][linkRank(l)];
+      });
+    updateLabels(ring);
+    d3.selectAll("#bridge-rows .row").classed("on", n => n === selected);
+  }
+
+  // only the bridges get a label (and search matches, so a found ingredient can be seen); every other name is
+  // in the tooltip
+  function updateLabels(ring) {
+    const labelled = shownNodes.filter(n => bridges.has(n) || matches.has(n));
+    labelSel = labelLayer.selectAll("text").data(labelled, n => n.id)
+      .join("text").attr("class", n => "label" + (bridges.has(n) ? " bridge" : ""));
+    labelSel.selectAll("tspan.name").data(n => [n]).join("tspan").attr("class", "name").text(n => n.id);
+    labelSel.selectAll("tspan.sub").data(n => bridges.has(n) ? [n] : []).join("tspan").attr("class", "sub")
+      .style("font-size", SUB_LABEL + "em").attr("dy", "1.3em")
+      .each(function (n) {
+        // "C_b": a C with a subscript b (betweenness centrality), then the values
+        const t = d3.select(this).text("");
+        t.append("tspan").attr("class", "var").text("C");
+        t.append("tspan").attr("class", "var").attr("baseline-shift", "sub").style("font-size", "0.7em").text("b");
+        t.append("tspan").text(` ${n.bc.toFixed(3)} · `);
+        t.append("tspan").text("deg");
+        t.append("tspan").text(` ${n.nbrs.size}`);
+      });
+    labelSel.attr("opacity", n => {
+      if (ring) return ring.has(n) ? 1 : 0.12;
+      if (query) return matches.has(n) ? 1 : 0.12;
+      return dimmed.has(n.community) ? 0.12 : 1;
+    });
+    placeLabels();
+  }
+
+  // the same greedy placement as network.html: bridges first, then the strongest neighbours. A label goes above its
+  // node, or below, right or left when that spot is taken; when nothing is free it is hidden (bridges never are)
+  const subText = n => `Cb ${n.bc.toFixed(3)} · deg ${n.nbrs.size}`;   // only for the width of the line, see updateLabels
+
+  // a label is the name and, for a bridge, a smaller line under it. Its spot is given by the baseline of the name;
+  // the box around both lines is what must not overlap another label
+  function placeLabels() {
+    if (!labelSel) return;
+    const f = Math.pow(zoomK, LABEL_ZOOM - 1);
+    const placed = [];
+    const free = b => !placed.some(p => b.x0 < p.x1 && p.x0 < b.x1 && b.y0 < p.y1 && p.y0 < b.y1);
+    d3.sort(labelSel.data(), n => -(bridges.has(n) * 1e9 + matches.has(n) * 1e8 + n.strength)).forEach(n => {
+      const h = LABEL_SIZE * f * (bridges.has(n) ? BRIDGE_LABEL : 1);
+      const sub = bridges.has(n) ? 1.3 * SUB_LABEL * h : 0;    // the height the second line adds
+      const H = h + sub;
+      const w = Math.max(0.6 * h * n.id.length, 0.55 * SUB_LABEL * h * (sub ? subText(n).length : 0));
+      const r = radius(n) + (bridges.has(n) ? RING_GAP + RING_WIDTH : 0) + 0.25 * h;
+      const mid = n.y - H / 2;   // top of the block when it is beside the node, centred on it
+      const spots = [
+        { x: n.x, y: n.y - r - sub, anchor: "middle", box: { x0: n.x - w / 2, x1: n.x + w / 2, y0: n.y - r - H, y1: n.y - r } },
+        { x: n.x, y: n.y + r + 0.8 * h, anchor: "middle", box: { x0: n.x - w / 2, x1: n.x + w / 2, y0: n.y + r, y1: n.y + r + H } },
+        { x: n.x + r, y: mid + 0.8 * h, anchor: "start", box: { x0: n.x + r, x1: n.x + r + w, y0: mid, y1: mid + H } },
+        { x: n.x - r, y: mid + 0.8 * h, anchor: "end", box: { x0: n.x - r - w, x1: n.x - r, y0: mid, y1: mid + H } },
+      ];
+      const spot = spots.find(s => free(s.box)) || (bridges.has(n) || matches.has(n) ? spots[0] : null);
+      n.label = spot ? { ...spot, size: h } : null;
+      if (spot) placed.push(spot.box);
+    });
+    labelSel.attr("display", n => n.label ? null : "none").filter(n => n.label)
+      .attr("x", n => n.label.x).attr("y", n => n.label.y)
+      .style("text-anchor", n => n.label.anchor).style("font-size", n => n.label.size + "px")
+      .style("stroke-width", n => LABEL_OUTLINE * n.label.size + "px")
+      .selectAll("tspan.sub").attr("x", n => n.label.x);   // back to the start of the line, so it sits under the name
+  }
+
+  function ticked() {
+    linkSel.attr("d", linkPath);
+    drawHulls();
+    nodeSel.attr("cx", n => n.x).attr("cy", n => n.y);
+    markSel.attr("transform", n => `translate(${n.x},${n.y})`);
+    drawRings();
+    placeLabels();
+  }
+
+  // every other community gets an equal segment of the ring, turned towards where that community's neighbours of
+  // the bridge are: segments are ordered by the direction of the centre of those neighbours, and the ring is rotated
+  // so the segments are as close to their directions as possible (the circular mean of the offsets). Redrawn on
+  // every tick, so the ring follows the layout and a node dragged to the other side
+  function drawRings() {
+    markSel.each(function (n) {
+      if (n.x === undefined) return;   // not placed yet: the first tick draws it
+      const k = n.others.length;
+      const inner = radius(n) + RING_GAP, outer = inner + RING_WIDTH;
+      const step = 2 * Math.PI / k;
+      // angle as d3.arc counts it: 0 = up, clockwise (the y axis points down on screen)
+      const dirs = n.others.map(c => {
+        const ms = [...n.nbrs].filter(m => m.community === c);
+        return { c, angle: Math.atan2(d3.mean(ms, m => m.x) - n.x, -(d3.mean(ms, m => m.y) - n.y)) };
+      });
+      d3.sort(dirs, d => d.angle).forEach((d, i) => { d.offset = d.angle - i * step; });
+      const shift = Math.atan2(d3.sum(dirs, d => Math.sin(d.offset)), d3.sum(dirs, d => Math.cos(d.offset)));
+      const arcs = d3.sort(dirs, d => d.angle).map((d, i) => ({
+        c: d.c, startAngle: shift + (i - 0.5) * step, endAngle: shift + (i + 0.5) * step, padAngle: k > 1 ? 0.08 : 0,
+      }));
+      const arc = d3.arc().innerRadius(inner).outerRadius(outer);
+      d3.select(this).selectAll("path").data(arcs).join("path").attr("d", arc).attr("fill", a => communityColor(a.c));
+    });
+  }
+
+  // --- sidebar lists
+  // every ingredient above the threshold, with a tick box: unticked ones stay in the list (faded), so they can be
+  // ticked again. Clicking the name zooms to a bridge, as clicking it in the network does
+  function bridgeList() {
+    d3.select("#bridge-rows").selectAll(".row").data(candidates, n => n.id).join(enter => {
+      const row = enter.append("div").attr("class", "row");
+      row.append("input").attr("type", "checkbox")
+        .on("click", e => e.stopPropagation())
+        .on("change", (e, n) => { e.target.checked ? excluded.delete(n) : excluded.add(n); update(); });
+      row.append("i"); row.append("span").attr("class", "txt"); row.append("span").attr("class", "num");
+      return row;
+    }).order()
+      .classed("off", n => excluded.has(n))
+      .on("click", (e, n) => { if (bridges.has(n)) select(n); })
+      .call(row => {
+        row.select("input").property("checked", n => !excluded.has(n));
+        row.select("i").style("background", n => communityColor(n.community));
+        row.select(".txt").text(n => n.id);
+        row.select(".num").text(n => `${n.bc.toFixed(3)} · ${n.nbrs.size} · ${n.others.length}`);
+      });
+  }
+
+  // the communities of the bridges and their neighbours, biggest first, named by their strongest members
+  function legend() {
+    const rows = d3.sort(new Set([...near].map(n => n.community))).map(c => ({
+      c, members: d3.sort(nodes.filter(n => n.community === c), n => -n.strength).map(n => n.id),
+    }));
+    d3.select("#cats").selectAll(".row").data(rows, d => d.c).join(enter => {
+      const row = enter.append("div").attr("class", "row");
+      row.append("i"); row.append("span").attr("class", "txt");
+      return row;
+    }).order()
+      .classed("off", d => dimmed.has(d.c))
+      .attr("title", d => d.members.join(", "))
+      .on("click", (e, d) => { dimmed.has(d.c) ? dimmed.delete(d.c) : dimmed.add(d.c); legend(); restyle(); })
+      .call(row => {
+        row.select("i").style("background", d => communityColor(d.c));
+        row.select(".txt").text(d => `${d.c + 1}  ${d.members.slice(0, 4).join(", ")} (${d.members.length})`);
+      });
+  }
+
+  // clicking a bridge (in the list or the network) highlights it and its neighbours and zooms to them;
+  // clicking it again goes back to all bridges
+  function select(n) {
+    selected = selected === n ? null : n;
+    restyle();
+    zoomTo(selected ? [selected, ...selected.nbrs] : [...near]);
+  }
+
+  function zoomTo(ns) {
+    if (!ns.length) return;
+    const [x0, x1] = d3.extent(ns, n => n.x), [y0, y1] = d3.extent(ns, n => n.y);
+    const k = Math.max(0.2, Math.min(3, 0.8 * Math.min((innerWidth - 300) / (x1 - x0 + 1), innerHeight / (y1 - y0 + 1))));
+    // shift right by half the sidebar, so the nodes are not behind it
+    svg.transition().duration(600).call(zoom.transform,
+      d3.zoomIdentity.translate(150 - k * (x0 + x1) / 2, -k * (y0 + y1) / 2).scale(k));
+  }
+
+  function applySearch() {
+    matches = new Set(query ? shownNodes.filter(n => n.id.toLocaleLowerCase("da").includes(query)) : []);
+    const names = d3.sort(matches, n => -n.strength).map(n => n.id);
+    document.getElementById("search-note").textContent = !query ? "" :
+      matches.size ? `${matches.size} match${matches.size > 1 ? "es" : ""}: ${names.slice(0, 5).join(", ")}${names.length > 5 ? ", …" : ""}` : "no match";
+    restyle();
+  }
+
+  function showTip(e, n) {
+    const kind = bridges.has(n) ? "bridge" : near.has(n) ? `neighbour of ${[...n.nbrs].filter(b => bridges.has(b)).map(b => b.id).join(", ")}` : "";
+    tooltip.html(`<b>${n.id}</b><br>${n.category} · community ${n.community + 1}<br>` +
+                 `degree ${n.nbrs.size} · betweenness ${n.bc.toFixed(3)}<br>` +
+                 `links to ${n.others.length} other communit${n.others.length === 1 ? "y" : "ies"}` +
+                 (n.others.length ? ` (${n.others.map(c => c + 1).join(", ")})` : "") + (kind ? `<br><i>${kind}</i>` : ""))
+      .style("opacity", 1);
+    moveTip(e);
+  }
+  function moveTip(e) { tooltip.style("left", (e.clientX + 14) + "px").style("top", (e.clientY + 14) + "px"); }
+
+  // --- export: as in network.html, the network as laid out now, without the zoom, the panels and the dark theme
+  function exportSvg() {
+    const LIGHT = { "--bg": "#ffffff", "--text": "#222222", "--halo": "#ffffff", "--context": "#c8c8c8", "--edge": "#555555" };
+    const box = zoomLayer.node().getBBox(), pad = 20;
+    const clone = zoomLayer.node().cloneNode(true);
+    clone.removeAttribute("transform");
+    clone.querySelectorAll("*").forEach(el => [...el.attributes].forEach(a => {
+      if (a.value.includes("var(")) el.setAttribute(a.name, a.value.replace(/var\((--[a-z]+)\)/g, (_, v) => LIGHT[v]));
+    }));
+    const out = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    out.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    out.setAttribute("viewBox", [box.x - pad, box.y - pad, box.width + 2 * pad, box.height + 2 * pad].join(" "));
+    out.setAttribute("width", box.width + 2 * pad);
+    out.setAttribute("height", box.height + 2 * pad);
+    const style = document.createElementNS(out.namespaceURI, "style");
+    style.textContent = `text { font-family: system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; }
+      .label { paint-order: stroke; stroke: ${LIGHT["--halo"]}; fill: ${LIGHT["--text"]}; stroke-linejoin: round; }
+      .label.bridge { font-weight: 700; }
+      .label .sub { font-weight: 400; fill: ${LIGHT["--text"]}; font-family: "Latin Modern Math", "STIX Two Math", "Cambria Math", "Times New Roman", serif; }
+      .label .sub .var { font-style: italic; }`;
+    out.append(style, clone);
+    const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(out)], { type: "image/svg+xml" }));
+    Object.assign(document.createElement("a"), { href: url, download: `bridges-delta${DELTA}.svg` }).click();
+    URL.revokeObjectURL(url);
+  }
+
+  // --- controls
+  const slider = document.getElementById("bc");
+  slider.max = Math.ceil(ranked[0].bc * 200) / 200;
+  slider.value = DEFAULT_BC;
+  slider.addEventListener("input", () => { threshold = +slider.value; update(); });
+  document.getElementById("context").addEventListener("change", e => { showContext = e.target.checked; update(); });
+  document.getElementById("arrange").addEventListener("change", e => { arranged = e.target.checked; update(); });
+  document.getElementById("export").addEventListener("click", exportSvg);
+  const search = document.getElementById("search");
+  search.addEventListener("input", () => { query = search.value.trim().toLocaleLowerCase("da"); applySearch(); });
+  search.addEventListener("keydown", e => {
+    if (e.key === "Enter") zoomTo([...matches]);
+    if (e.key === "Escape") { search.value = ""; query = ""; applySearch(); }
+  });
+  svg.on("click", e => { if (e.target === svg.node() && selected) select(selected); });   // click the background to clear
+
+  update();
+  zoomTo(nodes);   // the arranged network is larger than the screen, so start with all of it in view
+});
+</script>
+</body>
+</html>

@@ -6,7 +6,8 @@
 <title>Ingredient network backbone</title>
 <!--
   Interactive version of plot_backbone in src/cph-menu-finder/network.ipynb.
-  Data: network.json, written by src/cph-menu-finder/export_network_json.py.
+  Data: network.json, written by src/cph-menu-finder/export_network_json.py (nodes, links, the communities
+  and their modularity per δ).
   "Arrange by group" gives every community (or category) its own disc, so the groups do not overlap;
   "export SVG" saves the network as it is laid out, without the panels, for the report.
   Serve this folder and open it:  python3 -m http.server 8000
@@ -46,6 +47,7 @@
   button:disabled { opacity: 0.4; cursor: default; }
   #legend .head { flex-direction: column; align-items: flex-start; gap: 4px; margin-bottom: 6px; }
   #legend .head span { display: flex; gap: 4px; }
+  #modularity { color: var(--muted); }   /* how well the communities at this δ split the backbone */
   #legend .cat { cursor: pointer; user-select: none; padding: 1px 0; white-space: nowrap; }
   #legend .txt { overflow: hidden; text-overflow: ellipsis; }
   #pins { margin-top: 10px; display: flex; align-items: baseline; gap: 8px; color: var(--muted); font-size: 12px; }
@@ -108,7 +110,7 @@
   <button id="export" title="Save the network as an SVG file, without the panels">export SVG</button>
 </div>
 <div id="legend" class="panel">
-  <div class="head"><b id="legend-title"></b>
+  <div class="head"><b id="legend-title"></b><div id="modularity"></div>
     <span><button id="all">all</button><button id="none">none</button></span></div>
   <div id="cats"></div>
 </div>
@@ -581,6 +583,10 @@ d3.json("network.json").then(data => {
       return `${g + 1}: ${top} (${size})`;
     };
     d3.select("#legend-title").text(mode === "category" ? "Category (ingredients)" : `Community, ${ALGORITHMS[mode]} (ingredients)`);
+    // modularity Q of this δ's communities (resolution 1), computed by export_network_json.py from the
+    // communities stored in network.json; empty for categories and for an older network.json without it
+    const q = mode === "category" ? undefined : data.modularity?.[mode]?.[curDelta - MIN_DELTA];
+    d3.select("#modularity").text(q === undefined ? "" : `${keys.length} communities · modularity Q = ${q.toFixed(2)}`);
     d3.select("#cats").selectAll("div").data(keys, g => g)
       .join("div")
       .attr("class", g => "cat" + (hidden[mode].has(g) ? " off" : "") + (members.has(g) ? "" : " empty"))

@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bridging ingredients in the backbone, one panel each</title>
+<!--
+  The ingredients with the highest betweenness in the NC backbone (δ = 72), one panel each: the ingredient in the
+  middle, its neighbours around it, coloured by Leiden community. A high betweenness with few neighbours means the
+  ingredient links groups that otherwise have little to do with each other, and the panels show which groups.
+  This is the first version of betweenness.html, which now shows the same ingredients in a single network.
+  Data: network.json (the same file as network.html). Betweenness is computed here in the browser, on the
+  unweighted backbone, normalised like networkx.betweenness_centrality, so the values match the notebook.
+  Serve this folder and open it:  python3 -m http.server 8000
+-->
+<style>
+  :root {
+    --bg: #fafaf8; --panel: rgba(255,255,255,0.92); --text: #222; --muted: #666; --border: #ddd;
+    --halo: #fafaf8; --edge: #888;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #16181c; --panel: rgba(30,33,38,0.92); --text: #e8e8e8; --muted: #9aa; --border: #3a3f46; --halo: #16181c; --edge: #aaa; }
+  }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text);
+               font: 14px/1.4 system-ui, -apple-system, sans-serif; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+           padding: 12px 14px; backdrop-filter: blur(4px); }
+  #sidebar { z-index: 2; position: fixed; top: 16px; left: 16px; bottom: 16px; width: 280px; display: flex;
+             flex-direction: column; gap: 12px; }
+  #controls h1 { font-size: 15px; margin: 0 0 10px; }
+  #controls label { display: flex; justify-content: space-between; align-items: baseline; }
+  #bc-value { font-variant-numeric: tabular-nums; font-weight: 600; }
+  input[type=range] { width: 100%; margin: 6px 0 2px; }
+  .scale { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; }
+  #stats { margin-top: 10px; color: var(--muted); font-size: 13px; }
+  #stats b { color: var(--text); }
+  #search { width: 100%; box-sizing: border-box; font: inherit; color: var(--text); background: var(--bg);
+            border: 1px solid var(--border); border-radius: 4px; padding: 3px 6px; margin-bottom: 10px; }
+  #search:focus { outline: none; border-color: var(--muted); }
+  button { font: inherit; font-size: 12px; color: var(--text); background: none; border: 1px solid var(--border);
+           border-radius: 4px; padding: 1px 8px; cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  #export { margin-top: 10px; }
+  #legend { font-size: 12px; overflow-y: auto; min-height: 0; }
+  #legend .head { margin-bottom: 6px; }
+  #legend .cat { display: flex; align-items: baseline; gap: 6px; padding: 1px 0; cursor: pointer; user-select: none; }
+  #legend .cat i { width: 10px; height: 10px; border-radius: 50%; flex: none; align-self: center; }
+  #legend .txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #legend .cat.off { opacity: 0.35; }
+  #main { margin-left: 328px; padding: 16px 16px 48px 0; }
+  #grid { display: grid; gap: 12px; }   /* the number of columns is COLUMNS, set in the script */
+  .card { padding: 4px 6px; border: none; }   /* no outline around a panel, on screen or in the export */
+  /* the line at the top of a panel: betweenness and degree, set like LaTeX maths (symbols in italic,
+     numbers and operator names upright). It is part of the svg, so it is in the export too */
+  .head { font-family: "Latin Modern Math", "STIX Two Math", "Cambria Math", "Times New Roman", serif; fill: var(--text); }   /* font-size: HEAD_SIZE, set in the script */
+  .head .var { font-style: italic; }
+  .card svg { width: 100%; height: auto; display: block; }
+  .card.dim { opacity: 0.35; }
+  .link { stroke: var(--edge); fill: none; stroke-linecap: round; }
+  .node { stroke: var(--bg); stroke-width: 1px; }
+  .node.hit { stroke: var(--text); stroke-width: 2.5px; }
+  .node.centre { stroke: none; }   /* the ring of other communities marks it instead */
+  .label { pointer-events: none; paint-order: stroke; stroke: var(--halo); stroke-width: 3.5px; fill: var(--text);
+           text-anchor: middle; }   /* font-size: LABEL_SIZE / CENTRE_LABEL_SIZE, set in the script */
+  .label.centre { font-weight: 700; stroke-width: 4.5px; }
+  #tooltip { position: fixed; background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+             pointer-events: none; opacity: 0; font-size: 12px; padding: 6px 8px; z-index: 5; }
+  .hint { z-index: 2; position: fixed; bottom: 12px; left: 16px; color: var(--muted); font-size: 12px; }
+  @media (max-width: 760px) { #sidebar { position: static; width: auto; margin: 16px; } #main { margin-left: 0; padding: 0 16px 48px; } .hint { display: none; } }
+</style>
+</head>
+<body>
+<div id="sidebar">
+<div id="controls" class="panel">
+  <h1>Bridging ingredients</h1>
+  <input id="search" type="search" placeholder="Find ingredient, e.g. remoulade" autocomplete="off" spellcheck="false">
+  <label for="bc">Betweenness above <span id="bc-value"></span></label>
+  <input id="bc" type="range" min="0" step="0.005" autocomplete="off">
+  <div class="scale"><span>more ingredients</span><span>fewer</span></div>
+  <label for="min-comm">Neighbours in at least <span><span id="min-comm-value"></span> communities</span></label>
+  <input id="min-comm" type="range" min="1" step="1" autocomplete="off">
+  <div id="stats"></div>
+  <button id="export" title="Save the panels as one SVG file, in a grid, without the page around them">export SVG</button>
+</div>
+<div id="legend" class="panel">
+  <div class="head"><b>Community (Leiden, δ = 72)</b></div>
+  <div id="cats"></div>
+</div>
+</div>
+<div id="main"><div id="grid"></div></div>
+<div id="tooltip" class="panel"></div>
+<div class="hint">hover a node to see it in every panel · click a community to dim the rest · node size = strength · edge width = items the pair shares</div>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script>
+const DELTA = 72;
+const DEFAULT_BC = 0.06;     // the ingredients above this betweenness get a panel
+const SIZE = 320;            // the viewBox of every panel is SIZE × SIZE
+const MAX_NODE_SIZE = 34;    // node diameter = MAX_NODE_SIZE * sqrt(strength / max strength) + MIN_NODE_SIZE px, strongest ingredient in the backbone
+const MIN_NODE_SIZE = 7;     // so the weakest neighbours are still easy to see and hover
+const CENTRE_BOOST = 1.5;    // the ingredient in the middle is drawn this much bigger, so it stands out from equally strong neighbours
+const MAX_EDGE_WIDTH = 5;    // edge width = MAX_EDGE_WIDTH * sqrt(nij / max nij) + 0.3 px
+const LABEL_SIZE = 13;       // px, the names of the neighbours
+const CENTRE_LABEL_SIZE = 16; // px, the name of the ingredient in the middle
+const HEAD_SIZE = 16;        // px, the C_b and deg lines at the top
+// neighbours that are always named in a panel (before the others, and even past N_LABELS)
+const ALWAYS_LABEL = { "æble": ["vinaigrette", "karamel", "gurkemeje"], "avocado": ["reje"], "ris": ["lam"], "crouton": ["hjertesalat"] };
+// labels that always go straight above their node (they are named too, as with ALWAYS_LABEL)
+const ABOVE = { "avocado": ["agurk"], "ris": ["naanbrød"], "crouton": ["cæsardressing"] };
+const N_LABELS = 5;          // at most this many neighbours get a label (fewer when there is no room); the rest show their name on hover
+const GROUP_RADIUS = 90;     // px from the middle to where a community's neighbours gather
+const GROUP_PULL = 0.25;     // how strongly they are pulled there (higher = tighter groups)
+const MIN_COMMUNITIES = 3;   // default: only ingredients whose neighbours are in at least this many communities get a panel
+                             // (counting every community a neighbour is in, the ingredient's own included)
+// around the ingredient in the middle, as in betweenness.html: one coloured segment per OTHER community it has a
+// neighbour in, turned towards where those neighbours are
+const RING_GAP = 3;          // px of empty space between the node and the ring
+const RING_WIDTH = 6;        // px
+const HEADER = 56;           // px above the network in every panel, for the box with C_b and, under it, deg
+const BOX_PAD = [10, 5];     // px of room inside that box, left/right and top/bottom
+const COLUMNS = 3;           // panels a row, on screen and in the export (6 panels = 2 rows of 3)
+const EXPORT_GAP = 16;       // px between two panels in the export
+const MIN_MARGIN = 28;       // px kept free around the layout, so labels are not cut off
+const MATH_FONT = '"Latin Modern Math", "STIX Two Math", "Cambria Math", "Times New Roman", serif';   // as .head in the CSS, for the export
+const PALETTE = d3.schemeTableau10.concat(d3.schemeSet2);   // as in network.html: biggest community first, the rest grey
+const communityColor = c => PALETTE[c] || "#999";
+
+const tooltip = d3.select("#tooltip");
+
+d3.json("network.json").then(data => {
+  const idx = DELTA - data.deltas[0];
+  const byId = new Map(data.nodes.map(n => [n.id, n]));
+  const community = id => byId.get(id).communities.leiden[idx];
+
+  // --- the backbone at δ = 72: a pair is kept when z > δ, as in backboning.thresholding
+  const backbone = data.links.filter(l => l.z > DELTA);
+  const maxNij = d3.max(data.links, l => l.nij);
+  const adj = new Map();       // id -> Map(neighbour id -> nij)
+  const add = (a, b, w) => { if (!adj.has(a)) adj.set(a, new Map()); adj.get(a).set(b, w); };
+  backbone.forEach(l => { add(l.source, l.target, l.nij); add(l.target, l.source, l.nij); });
+  const ids = [...adj.keys()].sort();
+  const strength = new Map(ids.map(i => [i, d3.sum(adj.get(i).values())]));
+  const maxStrength = d3.max(strength.values());
+  const radius = (id, centre) => (MAX_NODE_SIZE * Math.sqrt(strength.get(id) / maxStrength) + MIN_NODE_SIZE) / 2 * (centre ? CENTRE_BOOST : 1);
+  const width = w => MAX_EDGE_WIDTH * Math.sqrt(w / maxNij) + 0.3;
+
+  // --- betweenness (Brandes), unweighted, normalised by (n-1)(n-2) like networkx for an undirected graph
+  const betweenness = brandes(ids, adj);
+  function brandes(ids, adj) {
+    const bc = new Map(ids.map(i => [i, 0]));
+    for (const s of ids) {
+      const stack = [], pred = new Map(ids.map(i => [i, []]));
+      const sigma = new Map(ids.map(i => [i, 0])), dist = new Map(ids.map(i => [i, -1]));
+      sigma.set(s, 1); dist.set(s, 0);
+      const queue = [s];
+      for (let h = 0; h < queue.length; h++) {
+        const v = queue[h];
+        stack.push(v);
+        for (const w of adj.get(v).keys()) {
+          if (dist.get(w) < 0) { dist.set(w, dist.get(v) + 1); queue.push(w); }
+          if (dist.get(w) === dist.get(v) + 1) { sigma.set(w, sigma.get(w) + sigma.get(v)); pred.get(w).push(v); }
+        }
+      }
+      const delta = new Map(ids.map(i => [i, 0]));
+      while (stack.length) {
+        const w = stack.pop();
+        for (const v of pred.get(w)) delta.set(v, delta.get(v) + sigma.get(v) / sigma.get(w) * (1 + delta.get(w)));
+        if (w !== s) bc.set(w, bc.get(w) + delta.get(w));
+      }
+    }
+    const scale = 1 / ((ids.length - 1) * (ids.length - 2));
+    ids.forEach(i => bc.set(i, bc.get(i) * scale));
+    return bc;
+  }
+  const ranked = ids.slice().sort((a, b) => betweenness.get(b) - betweenness.get(a) || a.localeCompare(b));
+
+  // --- one ego network per ingredient: the ingredient, its neighbours, and the pairs among those neighbours
+  // (the pairs among neighbours are what shows whether the neighbours form one group or several)
+  const layouts = new Map();
+  function ego(id) {
+    if (layouts.has(id)) return layouts.get(id);
+    const nbrs = [...adj.get(id).keys()];
+    const members = [id, ...nbrs];
+    const set = new Set(members);
+    const nodes = members.map(m => ({ id: m, centre: m === id, r: radius(m, m === id) }));
+    const links = backbone.filter(l => set.has(l.source) && set.has(l.target))
+      .map(l => ({ source: l.source, target: l.target, nij: l.nij }));
+    nodes[0].fx = SIZE / 2; nodes[0].fy = SIZE / 2;
+    // the neighbours are grouped by community: every community gets a slice of the circle around the ingredient,
+    // as wide as its share of the neighbours, and its neighbours are pulled to the middle of that slice. The slices
+    // start at the top and go clockwise, biggest community (lowest number) first
+    const target = new Map();
+    let angle = -Math.PI / 2;
+    d3.sort(d3.groups(nbrs, community), ([c]) => c).forEach(([, ms]) => {
+      const span = 2 * Math.PI * ms.length / nbrs.length, mid = angle + span / 2;
+      ms.forEach(m => target.set(m, [SIZE / 2 + GROUP_RADIUS * Math.cos(mid), SIZE / 2 + GROUP_RADIUS * Math.sin(mid)]));
+      angle += span;
+    });
+    nodes.forEach(n => { if (!n.centre) [n.x, n.y] = target.get(n.id); });   // start in their slice
+    const sameGroup = l => community(l.source.id ?? l.source) === community(l.target.id ?? l.target);
+    const sim = d3.forceSimulation(nodes)
+      .force("link", d3.forceLink(links).id(n => n.id)
+        .distance(l => l.source.centre || l.target.centre ? 80 : 45)
+        // a pair between two communities pulls only weakly, so it cannot drag the groups into each other
+        .strength(l => l.source.centre || l.target.centre ? 0.3 : sameGroup(l) ? 0.5 : 0.05))
+      .force("charge", d3.forceManyBody().strength(-90))
+      .force("collide", d3.forceCollide(n => n.r + 3))
+      .force("x", d3.forceX(n => n.centre ? SIZE / 2 : target.get(n.id)[0]).strength(n => n.centre ? 0.03 : GROUP_PULL))
+      .force("y", d3.forceY(n => n.centre ? SIZE / 2 : target.get(n.id)[1]).strength(n => n.centre ? 0.03 : GROUP_PULL))
+      .stop();
+    for (let i = 0; i < 400; i++) sim.tick();
+    // rescale to fit the panel: the layout is the same however many neighbours there are
+    const reach = d3.max(nodes, n => Math.hypot(n.x - SIZE / 2, n.y - SIZE / 2) + n.r);
+    const k = Math.min(1.4, (SIZE / 2 - MIN_MARGIN) / reach);
+    nodes.forEach(n => { n.x = SIZE / 2 + (n.x - SIZE / 2) * k; n.y = SIZE / 2 + (n.y - SIZE / 2) * k; });
+    // a label in ABOVE goes straight above its node whatever is there, so any node under that label is moved just
+    // clear of it: up, left or right, whichever is the smallest move (the ingredient in the middle never moves)
+    (ABOVE[id] || []).forEach(name => {
+      const n = nodes.find(m => m.id === name);
+      if (!n) return;
+      const w = 0.6 * LABEL_SIZE * name.length, top = n.y - n.r - 3 - LABEL_SIZE, bottom = n.y - n.r - 3;
+      const x0 = n.x - w / 2, x1 = n.x + w / 2, pad = 2;
+      nodes.forEach(m => {
+        if (m === n || m.centre) return;
+        if (!(m.x + m.r + pad > x0 && m.x - m.r - pad < x1 && m.y + m.r + pad > top && m.y - m.r - pad < bottom)) return;
+        const moves = [[0, top - pad - m.r - m.y], [x0 - pad - m.r - m.x, 0], [x1 + pad + m.r - m.x, 0]];
+        const [dx, dy] = d3.least(moves, ([dx, dy]) => Math.abs(dx) + Math.abs(dy));
+        m.x += dx; m.y += dy;
+      });
+    });
+    const result = { nodes, links, nbrs };
+    layouts.set(id, result);
+    return result;
+  }
+
+  // --- controls
+  const slider = document.getElementById("bc");
+  const maxBc = betweenness.get(ranked[0]);
+  slider.max = Math.ceil(maxBc * 200) / 200;
+  slider.value = DEFAULT_BC;
+  // the number of communities an ingredient's neighbours are in (its own included, when a neighbour is in it)
+  const nCommunities = id => new Set([...adj.get(id).keys()].map(community)).size;
+  let minCommunities = MIN_COMMUNITIES;
+  let threshold = DEFAULT_BC, query = "", hiddenCommunities = new Set(), focus = null;
+
+  // --- the panels
+  const grid = d3.select("#grid").style("grid-template-columns", `repeat(${COLUMNS}, minmax(0, 1fr))`);
+  function draw() {
+    document.getElementById("bc-value").textContent = threshold.toFixed(3);
+    document.getElementById("min-comm-value").textContent = minCommunities;
+    const shown = ranked.filter(id => betweenness.get(id) > threshold && nCommunities(id) >= minCommunities);
+    document.getElementById("stats").innerHTML =
+      `<b>${shown.length}</b> of ${ids.length} ingredients above ${threshold.toFixed(3)} ` +
+      `with neighbours in ${minCommunities}+ communities<br>` +
+      `backbone at δ = ${DELTA}: ${ids.length} ingredients, ${backbone.length} pairs`;
+
+    const cards = grid.selectAll(".card").data(shown, d => d);
+    cards.exit().remove();
+    const entered = cards.enter().append("div").attr("class", "panel card").each(function (id) { build(d3.select(this), id); });
+    entered.merge(cards).order();
+    refresh();
+    legend(shown);
+  }
+
+  function build(card, id) {
+    const { nodes, links, nbrs } = ego(id);
+    const communities = new Set(nbrs.map(community));
+    const own = community(id);
+    // no title: the ingredient is named in the middle of its network. The line at the top gives its betweenness
+    // and degree
+    const svg = card.append("svg").attr("viewBox", `0 ${-HEADER} ${SIZE} ${SIZE + HEADER}`);
+    const head = svg.append("text").attr("class", "head").attr("y", -HEADER + HEAD_SIZE + 8).attr("text-anchor", "middle")
+      .style("font-size", HEAD_SIZE + "px");
+    head.append("tspan").attr("class", "var").attr("x", SIZE / 2).text("C");
+    head.append("tspan").attr("class", "var").attr("baseline-shift", "sub").style("font-size", "0.7em").text("b");
+    head.append("tspan").text(` = ${betweenness.get(id).toFixed(3)}`);
+    head.append("tspan").attr("x", SIZE / 2).attr("dy", "1.25em").text(`deg = ${nbrs.length}`);   // the second line
+    // a rounded box around the two lines, like a stats box in a plot; sized to the text as the browser draws it
+    const tb = head.node().getBBox();
+    svg.insert("rect", "text.head").attr("class", "head-box")
+      .attr("x", tb.x - BOX_PAD[0]).attr("y", tb.y - BOX_PAD[1])
+      .attr("width", tb.width + 2 * BOX_PAD[0]).attr("height", tb.height + 2 * BOX_PAD[1]).attr("rx", 6)
+      .attr("fill", "var(--bg)").attr("stroke", "var(--border)").attr("stroke-width", 1);
+
+    svg.append("g").selectAll("path").data(links).join("path").attr("class", "link")
+      .attr("d", l => `M${l.source.x},${l.source.y}L${l.target.x},${l.target.y}`)
+      .attr("stroke-width", l => width(l.nij))
+      .attr("opacity", l => l.source.centre || l.target.centre ? 0.45 : 0.2);
+
+    svg.append("g").selectAll("circle").data(nodes).join("circle")
+      .attr("class", n => "node" + (n.centre ? " centre" : ""))
+      .attr("cx", n => n.x).attr("cy", n => n.y).attr("r", n => n.r)
+      .attr("fill", n => communityColor(community(n.id)))
+      .on("mouseenter", (e, n) => { focus = n.id; refresh(); showTip(e, n.id); })
+      .on("mousemove", e => moveTip(e))
+      .on("mouseleave", () => { focus = null; refresh(); tooltip.style("opacity", 0); });
+
+    // the ring: every other community gets an equal segment, ordered by the direction of the centre of its
+    // neighbours here and turned so each segment is as close to its direction as possible (circular mean)
+    const centre = nodes[0], others = [...communities].filter(c => c !== own);
+    if (others.length) {
+      const step = 2 * Math.PI / others.length;
+      const dirs = d3.sort(others.map(c => {
+        const ms = nodes.filter(n => !n.centre && community(n.id) === c);
+        // angle as d3.arc counts it: 0 = up, clockwise
+        return { c, angle: Math.atan2(d3.mean(ms, m => m.x) - centre.x, -(d3.mean(ms, m => m.y) - centre.y)) };
+      }), d => d.angle);
+      const shift = Math.atan2(d3.sum(dirs, (d, i) => Math.sin(d.angle - i * step)), d3.sum(dirs, (d, i) => Math.cos(d.angle - i * step)));
+      const inner = centre.r + RING_GAP;
+      const arc = d3.arc().innerRadius(inner).outerRadius(inner + RING_WIDTH);
+      svg.append("g").attr("class", "ring").attr("transform", `translate(${centre.x},${centre.y})`)
+        .attr("pointer-events", "none")
+        .selectAll("path").data(dirs).join("path")
+        .attr("d", (d, i) => arc({ startAngle: shift + (i - 0.5) * step, endAngle: shift + (i + 0.5) * step,
+                                   padAngle: others.length > 1 ? 0.08 : 0 }))
+        .attr("fill", d => communityColor(d.c));
+    }
+
+    // labels: the centre first, then the strongest neighbour of every community (so each colour is named), then the
+    // other neighbours by strength, at most N_LABELS neighbours. Each label tries above, below, right and left of its
+    // node and takes the first spot that overlaps no label already placed, no node, not the ring and stays inside
+    // the panel; a neighbour with no free spot is left without a label (its name is in the tooltip). The size of a
+    // label is estimated from its number of characters
+    const byStrength = d3.sort(nodes.filter(n => !n.centre), n => -strength.get(n.id));
+    const firstOfGroup = new Set(d3.groups(byStrength, n => community(n.id)).map(([, ms]) => ms[0]));
+    const above = new Set((ABOVE[id] || []).map(name => nodes.find(n => n.id === name)).filter(n => n));
+    const always = new Set([...above, ...(ALWAYS_LABEL[id] || []).map(name => nodes.find(n => n.id === name)).filter(n => n)]);
+    const rest = byStrength.filter(n => !always.has(n));
+    const order = [centre, ...always, ...rest.filter(n => firstOfGroup.has(n)), ...rest.filter(n => !firstOfGroup.has(n))];
+    const ringR = centre.r + (others.length ? RING_GAP + RING_WIDTH : 0);
+    const boxes = nodes.map(n => {   // every node, and the ring around the centre, is taken
+      const r = n.centre ? ringR : n.r;
+      return { x0: n.x - r, x1: n.x + r, y0: n.y - r, y1: n.y + r, node: n };
+    });
+    const free = (b, self) => b.x0 >= 2 && b.x1 <= SIZE - 2 && b.y0 >= 0 && b.y1 <= SIZE - 2 &&
+      !boxes.some(p => p.node !== self && b.x0 < p.x1 && p.x0 < b.x1 && b.y0 < p.y1 && p.y0 < b.y1);
+    const placed = [];
+    let count = 0;
+    for (const n of order) {
+      if (!n.centre && !always.has(n) && count >= N_LABELS) break;
+      const size = n.centre ? CENTRE_LABEL_SIZE : LABEL_SIZE, h = size, w = (n.centre ? 0.65 : 0.6) * size * n.id.length;
+      const r = (n.centre ? ringR : n.r) + 3;
+      const spots = [
+        { x: n.x, y: n.y - r, anchor: "middle", box: { x0: n.x - w / 2, x1: n.x + w / 2, y0: n.y - r - h, y1: n.y - r } },
+        { x: n.x, y: n.y + r + 0.8 * h, anchor: "middle", box: { x0: n.x - w / 2, x1: n.x + w / 2, y0: n.y + r, y1: n.y + r + h } },
+        { x: n.x + r, y: n.y + 0.35 * h, anchor: "start", box: { x0: n.x + r, x1: n.x + r + w, y0: n.y - 0.5 * h, y1: n.y + 0.5 * h } },
+        { x: n.x - r, y: n.y + 0.35 * h, anchor: "end", box: { x0: n.x - r - w, x1: n.x - r, y0: n.y - 0.5 * h, y1: n.y + 0.5 * h } },
+      ];
+      // the centre and the ALWAYS_LABEL neighbours always get their name (above, if nothing is free)
+      const spot = above.has(n) ? spots[0] : spots.find(sp => free(sp.box, n)) || (n.centre || always.has(n) ? spots[0] : null);
+      if (!spot) continue;
+      boxes.push({ ...spot.box, node: null });
+      placed.push({ n, ...spot });
+      if (!n.centre && !always.has(n)) count++;
+    }
+    svg.append("g").selectAll("text").data(placed).join("text")
+      .attr("class", d => "label" + (d.n.centre ? " centre" : ""))
+      .attr("x", d => d.x).attr("y", d => d.y).style("text-anchor", d => d.anchor)
+      .style("font-size", d => (d.n.centre ? CENTRE_LABEL_SIZE : LABEL_SIZE) + "px")
+      .text(d => d.n.id);
+  }
+
+  // search, hovered ingredient and hidden communities only change the styling, so the layouts stay put
+  function refresh() {
+    const q = query.trim().toLowerCase();
+    grid.selectAll(".card")
+      .classed("dim", id => q !== "" && !id.toLowerCase().includes(q))
+      .selectAll(".node")
+      .classed("hit", n => !n.centre && n.id === focus)
+      .attr("opacity", n => hiddenCommunities.has(community(n.id)) ? 0.12 : 1);
+  }
+
+  function legend(shown) {
+    // only the communities that appear in a panel, biggest community first. Named by their strongest members
+    const present = new Set();
+    shown.forEach(id => ego(id).nodes.forEach(n => present.add(community(n.id))));
+    const rows = [...present].sort((a, b) => a - b).map(c => {
+      const members = ids.filter(i => community(i) === c).sort((a, b) => strength.get(b) - strength.get(a));
+      return { c, members };
+    });
+    d3.select("#cats").selectAll(".cat").data(rows, d => d.c).join(
+      enter => enter.append("div").attr("class", "cat").call(div => {
+        div.append("i"); div.append("span").attr("class", "txt");
+      })
+    ).classed("off", d => hiddenCommunities.has(d.c))
+     .on("click", (e, d) => { hiddenCommunities.has(d.c) ? hiddenCommunities.delete(d.c) : hiddenCommunities.add(d.c); legend(shown); refresh(); })
+     .each(function (d) {
+        d3.select(this).select("i").style("background", communityColor(d.c));
+        d3.select(this).select(".txt").text(`${d.c + 1}  ${d.members.slice(0, 4).join(", ")} (${d.members.length})`)
+          .attr("title", d.members.join(", "));
+     });
+  }
+
+  function showTip(e, id) {
+    const n = byId.get(id);
+    tooltip.html(`<b>${id}</b><br>${n.category}<br>community ${community(id) + 1}<br>` +
+                 `degree ${adj.get(id).size} · betweenness ${betweenness.get(id).toFixed(3)}`).style("opacity", 1);
+    moveTip(e);
+  }
+  function moveTip(e) { tooltip.style("left", (e.clientX + 14) + "px").style("top", (e.clientY + 14) + "px"); }
+
+  // --- export: the panels on screen as one SVG, COLUMNS a row, as on screen, in the light theme
+  // (colours that come from CSS variables are written out, so the file looks the same anywhere)
+  function exportSvg() {
+    const LIGHT = { "--bg": "#ffffff", "--text": "#222222", "--halo": "#ffffff", "--edge": "#888888", "--border": "#bbbbbb" };
+    const panels = grid.selectAll(".card svg").nodes();
+    if (!panels.length) return;
+    const H = SIZE + HEADER, cols = Math.min(COLUMNS, panels.length), rows = Math.ceil(panels.length / cols);
+    const W = cols * SIZE + (cols - 1) * EXPORT_GAP, HH = rows * H + (rows - 1) * EXPORT_GAP;
+    const ns = "http://www.w3.org/2000/svg";
+    const out = document.createElementNS(ns, "svg");
+    out.setAttribute("xmlns", ns);
+    out.setAttribute("viewBox", `0 0 ${W} ${HH}`);
+    out.setAttribute("width", W); out.setAttribute("height", HH);
+    const style = document.createElementNS(ns, "style");
+    style.textContent = `text { font-family: system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; }
+      .link { stroke: ${LIGHT["--edge"]}; fill: none; stroke-linecap: round; }
+      .node { stroke: ${LIGHT["--bg"]}; stroke-width: 1px; }
+      .node.centre { stroke: none; }
+      .label { paint-order: stroke; stroke: ${LIGHT["--halo"]}; stroke-width: 3.5px; fill: ${LIGHT["--text"]};
+               text-anchor: middle; stroke-linejoin: round; }
+      .label.centre { font-weight: 700; stroke-width: 4.5px; }
+      .head { font-family: ${MATH_FONT}; fill: ${LIGHT["--text"]}; }
+      .head .var { font-style: italic; }
+`;
+    out.append(style);
+    panels.forEach((panel, i) => {
+      const g = document.createElementNS(ns, "g");
+      // a panel's own coordinates start at y = -HEADER, so it is shifted down by HEADER as well
+      g.setAttribute("transform", `translate(${(i % cols) * (SIZE + EXPORT_GAP)},${Math.floor(i / cols) * (H + EXPORT_GAP) + HEADER})`);
+      [...panel.childNodes].forEach(c => g.append(c.cloneNode(true)));
+      g.querySelectorAll(".hit").forEach(el => el.classList.remove("hit"));   // a hovered node is not part of the figure
+      out.append(g);
+    });
+    out.querySelectorAll("*").forEach(el => [...el.attributes].forEach(a => {
+      if (a.value.includes("var(")) el.setAttribute(a.name, a.value.replace(/var\((--[a-z]+)\)/g, (_, v) => LIGHT[v]));
+    }));
+    const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(out)], { type: "image/svg+xml" }));
+    Object.assign(document.createElement("a"), { href: url, download: `bridges-panels-delta${DELTA}.svg` }).click();
+    URL.revokeObjectURL(url);
+  }
+  document.getElementById("export").addEventListener("click", exportSvg);
+
+  slider.addEventListener("input", () => { threshold = +slider.value; draw(); });
+  const commSlider = document.getElementById("min-comm");
+  commSlider.max = d3.max(ids, nCommunities);
+  commSlider.value = minCommunities;
+  commSlider.addEventListener("input", () => { minCommunities = +commSlider.value; draw(); });
+  document.getElementById("search").addEventListener("input", e => { query = e.target.value; refresh(); });
+  draw();
+});
+</script>
+</body>
+</html>
