@@ -2,7 +2,7 @@
 
 Mainly used to get the two dataframes the analysis is built on, the Google Maps
 restaurants and the LLM responses, and to clean them so they can be joined and
-compared.
+compared. find_chains() groups the Wolt venues into chains (Track B).
 
 @author: Rakul Tórgarð & Claude Code
 @review: Rakul Tórgarð
@@ -11,7 +11,10 @@ compared.
 import json
 
 import re
+import numpy as np
 import pandas as pd
+from scipy.sparse import csr_matrix
+from scipy.sparse.csgraph import connected_components
 from config import *
 from prepare_data import *
 
@@ -108,3 +111,28 @@ def get_raw_data(file='copenhagen-bounds-full-raw.json'):
     df = df[cols_to_keep]
 
     return df
+
+
+def find_chains(venues, items, min_overlap=0.5):
+    """
+    Give every Wolt venue a chain number, so a chain can be counted once instead of once per address.
+
+    Two venues are in the same chain when at least min_overlap of their item names are shared
+    (Jaccard similarity: shared names / all names on the two menus). Chains with slightly different
+    menus per address are still joined, because A ~ B and B ~ C puts A, B and C in one chain.
+    Returns a Series with one chain number per row of venues.
+    """
+    names = items.dropna(subset="item").assign(name=lambda d: d["item"].str.lower().str.strip())
+    names = names[["wolt_id", "name"]].drop_duplicates()
+
+    # venue x item name matrix with a 1 where the venue's menu has that name
+    venue_idx = {w: i for i, w in enumerate(venues.wolt_id)}
+    name_idx = {n: i for i, n in enumerate(names.name.unique())}
+    menus = csr_matrix((np.ones(len(names)), (names.wolt_id.map(venue_idx), names.name.map(name_idx))),
+                       shape=(len(venues), len(name_idx)))
+
+    shared = (menus @ menus.T).toarray()                 # number of names two venues have in common
+    size = np.asarray(menus.sum(axis=1)).ravel()         # number of names on each menu
+    jaccard = shared / (size[:, None] + size[None, :] - shared + 1e-9)
+    _, chain = connected_components(csr_matrix(jaccard >= min_overlap), directed=False)
+    return pd.Series(chain, index=venues.index, name="chain")
