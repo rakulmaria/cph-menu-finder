@@ -2,8 +2,10 @@
 Match Google Maps restaurants to Wolt venues, to measure what we lose by using Wolt menus only.
 
 The two sources share no id, so a Google Maps restaurant counts as "on Wolt" when a Wolt venue
-lies close to it and has a similar name. Both datasets are first clipped to the same study
-area: the 10 bydele of Copenhagen Municipality plus Frederiksberg Municipality.
+lies close to it and has a similar name. All restaurants and venues are matched, across the
+whole Track A bounding box. Each is also given its area (one of the 10 bydele of Copenhagen
+Municipality, or Frederiksberg Municipality), used only for the area analysis; points outside
+those have no area.
 
 The Google Maps population is the Track A one (operational, "proper" restaurant types, see
 data_cleaner.get_raw_data). Many Wolt venues therefore have no counterpart: virtual brands,
@@ -12,7 +14,7 @@ kebab_shop, sandwich_shop, ... Coverage is measured from the Google side.
 
 Steps:
     1. Load the area polygons (data/geo/) and give every Google Maps restaurant and Wolt venue
-       the area its point lies in. Points outside all areas are dropped. Virtual Wolt venues
+       the area its point lies in (empty outside all areas, they are kept). Virtual Wolt venues
        ("Dette er et virtuelt sted" as address) are flagged but still matched: some are brands
        without a place of their own, but some are real restaurants that hide their address
        (e.g. Hubb Kitchens Nordvest, Le Couscous), and their coordinates are still real
@@ -22,8 +24,9 @@ Steps:
        Not a rule of its own, since food halls and malls put many venues on one address
     4. Name similarity on the "core" of each name: lowercased, accents folded (ø -> o, æ -> ae, å -> aa),
        apostrophes dropped (Ashiq´s -> ashiqs), and generic words removed (restaurant, pizza,
-       area and mall names, and the street of the pair's own addresses when a word is that street). Without
-       this step "Restaurant Grønnegade" matches "Hello Pasta Grønnegade". Score = the best of
+       area and mall names, and the street of the pair's own addresses when a word, or a run of words, is
+       that street). Without this step "Restaurant Grønnegade" matches "Hello Pasta Grønnegade", and the
+       restaurant "Sankt Annæ" matches "Joe & The Juice Sankt Annæ Plads". Score = the best of
        thefuzz's token_sort_ratio and token_set_ratio (the latter only for cores of at least
        5 characters, as a short core is a subset of too many names)
     5. Accept a pair in one of these tiers:
@@ -34,16 +37,18 @@ Steps:
            the same address or within MAX_CONTAINED_DIST_M. A chain's Wolt name adds the branch
        Matches are one-to-one, taken greedily (lowest tier, then highest similarity, then
        shortest distance), so a chain's one Wolt venue cannot be matched to several branches
+    6. Pairs in NOT_SAME are rejected whatever their tier: the rule accepts them, but reading them
+       showed they are different places (e.g. Kiin Kiin and its takeaway concept Aroiidee by Kiin Kiin)
 
 The tiers were chosen by reading samples of each (similarity x distance x address) band, not
 by measured precision/recall. Same address with similarity 70-90 is mixed (about 5 of 16 wrong,
 mostly mall addresses) and is rejected, so coverage is slightly underestimated.
 
 Outputs (data/coverage/):
-    gmaps_coverage.csv  one row per Google Maps restaurant in the study area, with its area,
+    gmaps_coverage.csv  one row per Google Maps restaurant, with its area (empty outside the areas),
                         on_wolt, and the matched Wolt venue (wolt_id, wolt_name, dist_m, sim,
                         same_addr, tier)
-    wolt_coverage.csv   one row per Wolt venue in the study area, with its area, virtual and matched
+    wolt_coverage.csv   one row per Wolt venue, with its area, virtual and matched
 
 @author: Claude Code
 @review: Rakul Tórgarð
@@ -73,6 +78,12 @@ MAX_MATCH_DIST_M = 75
 MAX_CONTAINED_DIST_M = 25
 MIN_SIM = 90
 VIRTUAL_ADDRESS = "Dette er et virtuelt sted"
+# (Google name, Wolt name) pairs the rule accepts but that are different places, checked by hand.
+# Kept short and explicit: a general rule ("X by Y" is another concept) would also break right matches
+# like "Ramen to Bíiru by Mikkeller", and "by" is also Danish for city ("Indre By")
+NOT_SAME = {
+    ("Kiin Kiin", "Aroiidee by Kiin Kiin"),   # Kiin Kiin's takeaway concept, not its tasting menu
+}
 
 # words that say what kind of place it is or where it is, not which place it is.
 # Written accent-folded, as they are compared after fold()
@@ -160,12 +171,21 @@ def words(name):
 def core_name(name, streets=()):
     """The words that say which place it is. streets: street names (as street_number gives them) to drop too."""
     def is_street(t):
-        # the street itself, or its last part ("kongevej" of "gammelkongevej"). A word must look like a
+        # the street itself, or its last part ("kongevej" of "gammelkongevej"). It must look like a
         # street to count, otherwise "bella" of "Bella Grill" on Bellahøjvej would go too
         return any(t == street or (street.endswith(t) and t.endswith(STREET_SUFFIXES)) for street in streets)
+    tokens = words(name)
+    # streets are kept without spaces, so a street of several words ("Sankt Annæ Plads" -> "sanktannaeplads")
+    # is found by joining runs of consecutive words. Without this "Joe & The Juice Sankt Annæ Plads" keeps
+    # "sankt annae" and matches the restaurant "Sankt Annæ" next door
+    drop = set()
+    for i in range(len(tokens)):
+        for j in range(i + 1, len(tokens) + 1):
+            if is_street("".join(tokens[i:j])):
+                drop.update(range(i, j))
     # short numbers ("2", "41") are branch numbers or addresses, longer ones (e.g. "1001") are part of the name
-    return " ".join(t for t in words(name)
-                    if t not in GENERIC_WORDS and not is_street(t) and not (t.isdigit() and len(t) <= 2))
+    return " ".join(t for k, t in enumerate(tokens)
+                    if t not in GENERIC_WORDS and k not in drop and not (t.isdigit() and len(t) <= 2))
 
 
 def name_similarity(a, b):
@@ -197,6 +217,7 @@ def candidates(gm, wolt):
             "sim": name_similarity(a, b),
             "contained": contained(a, b),
             "same_addr": isinstance(gm_addr, str) and gm_addr == wolt_addr,
+            "not_same": (gm.name[i], wolt.name[j]) in NOT_SAME,
         })
     c = pd.DataFrame(rows)
     near = c.dist_m <= MAX_MATCH_DIST_M
@@ -204,6 +225,7 @@ def candidates(gm, wolt):
     c.loc[c.contained & (c.same_addr | (c.dist_m <= MAX_CONTAINED_DIST_M)), "tier"] = 2
     c.loc[near & (c.sim >= MIN_SIM), "tier"] = 1
     c.loc[near & c.same_name, "tier"] = 0
+    c.loc[c.not_same, "tier"] = pd.NA
     return c
 
 
@@ -225,15 +247,15 @@ def main():
     if not WOLT_VENUES_FILE.exists():
         sys.exit(f"{WOLT_VENUES_FILE} not found, run wolt_menus.py --area copenhagen first")
     areas = load_areas()
-    gm = get_raw_data()
+    # positional index: the matching looks rows up by their position in the distance matrix
+    gm = get_raw_data().reset_index(drop=True)
     wolt = pd.read_csv(WOLT_VENUES_FILE)
 
     gm["area"] = assign_area(gm, areas)
     wolt["area"] = assign_area(wolt, areas)
-    print(f"in study area: {gm.area.notna().sum()} of {len(gm)} Google Maps, "
+    # everything is matched; the area is only used by the area analysis
+    print(f"inside the areas: {gm.area.notna().sum()} of {len(gm)} Google Maps, "
           f"{wolt.area.notna().sum()} of {len(wolt)} Wolt")
-    gm = gm[gm.area.notna()].reset_index(drop=True)
-    wolt = wolt[wolt.area.notna()].reset_index(drop=True)
 
     wolt["virtual"] = wolt.address.str.contains(VIRTUAL_ADDRESS, na=False)
     gm["addr"] = gm.formattedAddress.map(street_number)

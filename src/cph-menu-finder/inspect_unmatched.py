@@ -40,7 +40,7 @@ import numpy as np
 import pandas as pd
 
 from config import *
-from match_venues import (MAX_CANDIDATE_DIST_M, MAX_CONTAINED_DIST_M, MAX_MATCH_DIST_M, MIN_SIM, contained, core_name,
+from match_venues import (MAX_CANDIDATE_DIST_M, MAX_CONTAINED_DIST_M, MAX_MATCH_DIST_M, MIN_SIM, NOT_SAME, contained, core_name,
                           distances_m, name_similarity, street_number, words)
 from prepare_data import is_restaurant_type
 
@@ -70,7 +70,7 @@ def same_place(gm_name, gm_addr, wolt_name, wolt_addr, dist):
     same_addr = isinstance(gm_addr, str) and gm_addr == wolt_addr
     accepted = (dist <= MAX_MATCH_DIST_M and (words(gm_name) == words(wolt_name) or sim >= MIN_SIM)) \
         or (contained(a, b) and (same_addr or dist <= MAX_CONTAINED_DIST_M))
-    return accepted, sim
+    return accepted and (gm_name, wolt_name) not in NOT_SAME, sim
 
 
 def main():
@@ -97,7 +97,9 @@ def main():
             accepted, sim = same_place(place["name"], place.addr, venue["name"], venue.addr, dist[k, j])
             if accepted and (same is None or sim > same[1]):
                 same = (j, sim)
-            if place.proper and dist[k, j] <= MAX_MATCH_DIST_M and (best_proper is None or sim > best_proper[1]):
+            # a pair checked by hand to be different places is no possible miss either
+            if place.proper and dist[k, j] <= MAX_MATCH_DIST_M and (place["name"], venue["name"]) not in NOT_SAME \
+                    and (best_proper is None or sim > best_proper[1]):
                 best_proper = (j, sim)
 
         if venue.virtual:
