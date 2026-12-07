@@ -60,9 +60,9 @@
   .node { stroke: var(--bg); stroke-width: 1px; }
   .node.hit { stroke: var(--text); stroke-width: 2.5px; }
   .node.centre { stroke: none; }   /* the ring of other communities marks it instead */
-  .label { pointer-events: none; paint-order: stroke; stroke: var(--halo); stroke-width: 3.5px; fill: var(--text);
+  .label { pointer-events: none; paint-order: stroke; stroke: var(--halo); stroke-width: 2.5px; fill: var(--text);
            text-anchor: middle; }   /* font-size: LABEL_SIZE / CENTRE_LABEL_SIZE, set in the script */
-  .label.centre { font-weight: 700; stroke-width: 4.5px; }
+  .label.centre { font-weight: 700; stroke-width: 3.5px; }
   #tooltip { position: fixed; background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
              pointer-events: none; opacity: 0; font-size: 12px; padding: 6px 8px; z-index: 5; }
   .hint { z-index: 2; position: fixed; bottom: 12px; left: 16px; color: var(--muted); font-size: 12px; }
@@ -417,9 +417,9 @@ d3.json("network.json").then(data => {
       .link { stroke: ${LIGHT["--edge"]}; fill: none; stroke-linecap: round; }
       .node { stroke: ${LIGHT["--bg"]}; stroke-width: 1px; }
       .node.centre { stroke: none; }
-      .label { paint-order: stroke; stroke: ${LIGHT["--halo"]}; stroke-width: 3.5px; fill: ${LIGHT["--text"]};
+      .label { paint-order: stroke; stroke: ${LIGHT["--halo"]}; stroke-width: 2.5px; fill: ${LIGHT["--text"]};
                text-anchor: middle; stroke-linejoin: round; }
-      .label.centre { font-weight: 700; stroke-width: 4.5px; }
+      .label.centre { font-weight: 700; stroke-width: 3.5px; }
       .head { font-family: ${MATH_FONT}; fill: ${LIGHT["--text"]}; }
       .head .var { font-style: italic; }
 `;
