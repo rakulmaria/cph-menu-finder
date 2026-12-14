@@ -18,6 +18,8 @@ Steps:
        next. A node that is not in the backbone at that δ gets -1.
        networkx's Leiden depends on Python's string hashing, so seed=42 alone does not give the
        same communities in every run. Run with a fixed PYTHONHASHSEED (see below) to reproduce them.
+       The report uses PYTHONHASHSEED=16: in 100 runs with hash seeds 0-99, 18 communities at
+       δ = 72 was the most common outcome (52 runs), and hash seed 16 gives one of those partitions.
     5. For every δ, compute the modularity Q of the communities found in step 4 on that backbone
        (networkx's modularity with the standard resolution 1 and the same NC score weights). Leiden
        maximised modularity with resolution 2, but Q at resolution 1 is the value that can be compared
@@ -44,7 +46,7 @@ Output:
 @review: Rakul Tórgarð
 
 Run from the terminal (inside src/cph-menu-finder), with a fixed hash seed so the communities can be reproduced:
-    PYTHONHASHSEED=0 uv run python export_network_json.py
+    PYTHONHASHSEED=16 uv run python export_network_json.py
 Add the modularity to an existing network.json, keeping its communities:
     uv run python export_network_json.py --modularity-only
 Then serve the folder and open the page:
