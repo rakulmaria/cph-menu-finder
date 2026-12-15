@@ -1,0 +1,77 @@
+--- 1. cost and token usage
+batches per model: {'terra': 157, 'luna': 157}
+
+cost ($):
+model        luna  terra
+input        2.34  28.90
+output       0.61   8.56
+web search  16.16  18.33
+total       19.10  55.79
+both models together: $74.89
+
+share of the model's cost (%):
+model       luna  terra
+input       12.2   51.8
+output       3.2   15.3
+web search  84.6   32.9
+
+cost per restaurant and per found menu ($):
+model         luna   terra
+restaurant  0.0061  0.0179
+found menu  0.0086  0.0234
+
+tokens:
+model                  luna     terra
+prompt_tokens      12363653  15123656
+cached_tokens        818159    811609
+completion_tokens    506257    713399
+reasoning_tokens     297086    522318
+
+cached share of the prompt tokens, reasoning share of the completion tokens (%), cached tokens per batch:
+model               luna   terra
+cached               6.6     5.4
+reasoning           58.7    73.2
+cached per batch  5211.2  5169.5
+
+--- 2. agreement
+restaurants each model found a menu for:
+       found  share (%)
+model                  
+luna    2209       70.7
+terra   2389       76.4
+
+restaurants by agreement:
+               restaurants  share (%)
+both none              617       19.7
+same URL              1010       32.3
+different URL         1080       34.6
+only terra             299        9.6
+only luna              119        3.8
+the models disagree (different URL, or only one found a menu) on 1,498 restaurants
+
+Cohen's kappa on hasFoundMenu: 0.66
+agree on hasFoundMenu: 86.6%, full agreement (both none or same URL): 52.1%
+
+--- 3. manual verification
+150 restaurants verified: {'different URL': 108, 'only terra': 30, 'only luna': 12}
+
+labels per model:
+model                     terra  luna
+label                                
+correct_official_website     76    58
+correct_third_party          25    22
+correct_no_menu_found         6     6
+incorrect_menu_exists         6    24
+incorrect                    37    40
+
+share of each model's restaurants (%):
+model                     terra  luna
+label                                
+correct_official_website   50.7  38.7
+correct_third_party        16.7  14.7
+correct_no_menu_found       4.0   4.0
+incorrect_menu_exists       4.0  16.0
+incorrect                  24.7  26.7
+correct_in_total           71.3  57.3
+
+77 incorrect links, 45 of them with a note, 12 of those say that the link is broken
