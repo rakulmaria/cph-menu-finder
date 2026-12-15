@@ -1,10 +1,9 @@
 """Export the Noise-Corrected ingredient network as a JSON file for the interactive D3 plot
 in d3_interactive_plots/network.html.
 
-The notebook writes one backbone per δ. The page lets the reader pick any δ with a slider, so
-instead of one file per δ this script writes every pair once, with its z-score
-(z = score / sdev_cij). backboning.thresholding keeps a pair when z > δ, so the page can do the
-same filtering in the browser.
+The page lets the reader pick any δ with a slider, so instead of one file per δ this script
+writes every pair once, with its z-score (z = score / sdev_cij). backboning.thresholding keeps a
+pair when z > δ, so the page can do the same filtering in the browser.
 
 Steps:
     1. Build the verified (item, ingredient) table, as in prepare_network.py.
@@ -161,7 +160,7 @@ def main():
     links = [{"source": r.src, "target": r.trg, "nij": int(r.nij), "z": round(float(r.z), 3)}
              for r in pairs.itertuples()]
 
-    # same colour per category as the notebook plots
+    # one colour per category
     colors = {name: "#%02x%02x%02x" % tuple(int(255 * c) for c in rgb)
               for name, rgb in zip(CATEGORIES.values(), plt.cm.tab20.colors)}
 

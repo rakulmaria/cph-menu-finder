@@ -1,5 +1,5 @@
 """Build the ingredient co-occurrence network from the hand-verified Wolt ingredients, as an
-edge list for backboning.py and network.ipynb.
+edge list for backboning.py and analyse_network.py.
 
 Two ingredients are linked when they appear in the same menu item, and the weight of the link
 is the number of items they share. The network is undirected, so each pair is stored once

@@ -116,7 +116,7 @@ def main() -> None:
     args = parser.parse_args()
     path = WOLT_DATA_DIR / args.area / FILE_NAME
     if not path.exists():
-        sys.exit(f"{path} not found, export the verified ingredients for {args.area} first (network.ipynb)")
+        sys.exit(f"{path} not found, export the verified ingredients for {args.area} first")
 
     ingredients = load_ingredients(path)
     save_ingredients(ingredients, path)   # writes the new category column on the first run
