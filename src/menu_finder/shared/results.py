@@ -8,7 +8,7 @@ is only written when the block finishes, so a script that stops halfway leaves t
 @review: Rakul Tórgarð
 
 Usage:
-    from results import write_results
+    from menu_finder.shared.results import write_results
 
     with write_results("coverage.txt"):
         print("goes to results/coverage.txt")
@@ -16,7 +16,7 @@ Usage:
 import io
 from contextlib import contextmanager, redirect_stdout
 
-from config import RESULTS_DIR
+from menu_finder.shared.config import RESULTS_DIR
 
 
 @contextmanager

@@ -28,24 +28,24 @@ With --save also the figures:
 @author: Rakul Tórgarð & Claude Code
 @review: Rakul Tórgarð
 
-Run from the terminal (inside src/cph-menu-finder):
-    uv run python analyse_network.py
-    uv run python analyse_network.py --save
+Run from the terminal (in the root folder of the repository):
+    uv run python src/menu_finder/analyse/analyse_network.py
+    uv run python src/menu_finder/analyse/analyse_network.py --save
 """
 import argparse
 import json
 import sys
 
-import backboning
+from menu_finder.shared import backboning
 import networkx as nx
 import numpy as np
 import pandas as pd
 import plotly.express as px
 from scipy.stats import norm
 
-from export_network_json import EDGES_FILE, OUTPUT as NETWORK_JSON
-from plot_style import MARGIN, plot_title, save_plot
-from results import write_results
+from menu_finder.prepare.export_network_json import EDGES_FILE, OUTPUT as NETWORK_JSON
+from menu_finder.shared.plot_style import MARGIN, plot_title, save_plot
+from menu_finder.shared.results import write_results
 
 DELTA = 72             # the backbone used in the report
 MIN_COVERAGE = 0.95

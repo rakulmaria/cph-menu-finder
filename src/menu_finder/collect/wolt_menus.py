@@ -19,10 +19,10 @@ Output (in data/wolt/<area>/):
 @author: Rakul Tórgarð & Claude Code
 @review: Rakul Tórgarð
 
-Run from the terminal (inside src/cph-menu-finder):
-    python wolt_menus.py                  
-    python wolt_menus.py --area copenhagen
-    python wolt_menus.py --area vesterbro
+Run from the terminal (in the root folder of the repository):
+    uv run python src/menu_finder/collect/wolt_menus.py
+    uv run python src/menu_finder/collect/wolt_menus.py --area copenhagen
+    uv run python src/menu_finder/collect/wolt_menus.py --area vesterbro
 """
 
 import argparse
@@ -33,7 +33,7 @@ import time
 
 import httpx
 import pandas as pd
-from config import WOLT_DATA_DIR
+from menu_finder.shared.config import WOLT_DATA_DIR
 from tqdm import tqdm
 
 # (lat_min, lat_max, lon_min, lon_max). Rough boxes, so they overlap neighbouring areas.

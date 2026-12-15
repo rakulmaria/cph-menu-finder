@@ -27,8 +27,8 @@ Author: @Claude Code
 Reviewed: @Rakul M. H. Tórgarð
 
 Run from the terminal:
-    python annotate_menulinks.py            # full dataset
-    python annotate_menulinks.py --sample   # 10% sample
+    uv run python src/menu_finder/annotate/annotate_menulinks.py            # full dataset
+    uv run python src/menu_finder/annotate/annotate_menulinks.py --sample   # 10% sample
 """
 
 import argparse
@@ -36,7 +36,7 @@ import sys
 
 import numpy as np
 import pandas as pd
-from config import API_DATA_DIR
+from menu_finder.shared.config import API_DATA_DIR
 
 SOURCE_PATH = API_DATA_DIR / "full_dataset_disagreement_links_to_annotate.csv"
 ANNOTATIONS_PATH = API_DATA_DIR / "full_dataset_menulink_annotations.csv"

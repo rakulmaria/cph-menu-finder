@@ -16,8 +16,8 @@ Output:
 @author: Rakul Tórgarð & Claude Code
 @review: Rakul Tórgarð
 
-Run from the terminal (inside src/cph-menu-finder), takes a few minutes:
-    uv run python analyse_leiden_runs.py
+Run from the terminal (in the root folder of the repository), takes a few minutes:
+    uv run python src/menu_finder/analyse/analyse_leiden_runs.py
 """
 import json
 import os
@@ -28,9 +28,9 @@ import networkx as nx
 import pandas as pd
 from tqdm import tqdm
 
-from analyse_network import DELTA, NETWORK_JSON, read_communities
-from export_network_json import ALGORITHMS, EDGES_FILE, nc_pairs
-from results import write_results
+from menu_finder.analyse.analyse_network import DELTA, NETWORK_JSON, read_communities
+from menu_finder.prepare.export_network_json import ALGORITHMS, EDGES_FILE, nc_pairs
+from menu_finder.shared.results import write_results
 
 HASH_SEEDS = range(100)
 REPORT_HASH_SEED = 16

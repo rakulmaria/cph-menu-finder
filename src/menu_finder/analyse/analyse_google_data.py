@@ -17,16 +17,16 @@ Output:
 @author: Rakul Tórgarð & Claude Code
 @review: Rakul Tórgarð
 
-Run from the terminal (inside src/cph-menu-finder):
-    uv run python analyse_google_data.py
+Run from the terminal (in the root folder of the repository):
+    uv run python src/menu_finder/analyse/analyse_google_data.py
 """
 import sys
 
 import pandas as pd
 
-from config import *
-from prepare_data import filter_dataframe, is_restaurant_type
-from results import write_results
+from menu_finder.shared.config import *
+from menu_finder.prepare.prepare_data import filter_dataframe, is_restaurant_type
+from menu_finder.shared.results import write_results
 
 RAW_FILE = RAW_DATA_DIR / "copenhagen-bounds-full-raw.json"
 

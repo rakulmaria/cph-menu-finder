@@ -37,9 +37,9 @@ Many raw ingredients can share one verified ingredient (kyling, kyllingebryst ->
 @author: Rakul Tórgarð & Claude Code
 @review: Rakul Tórgarð
 
-Run from the terminal (inside src/cph-menu-finder):
-    python build_wolt_data_model.py
-    python build_wolt_data_model.py --area copenhagen
+Run from the terminal (in the root folder of the repository):
+    uv run python src/menu_finder/prepare/build_wolt_data_model.py
+    uv run python src/menu_finder/prepare/build_wolt_data_model.py --area copenhagen
 """
 
 import argparse
@@ -49,7 +49,7 @@ import pandas as pd
 import spacy
 from spacy.lang.en.stop_words import STOP_WORDS as EN_STOP
 from tqdm import tqdm
-from config import WOLT_DATA_DIR
+from menu_finder.shared.config import WOLT_DATA_DIR
 
 # a category is a drink if one of its words IS one of these ...
 DRINK_WORDS = {"øl", "kaffe", "te", "lemonade", "lassi", "frapino", "drink", "drinks", "jarritos"}

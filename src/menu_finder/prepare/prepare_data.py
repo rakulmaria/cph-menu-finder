@@ -10,9 +10,9 @@ Subcommands:
                 places file and write it in LLM input format
 
 Usage:
-    python prepare_data.py full_data copenhagen-bounds-raw.json
+    uv run python src/menu_finder/prepare/prepare_data.py full_data copenhagen-bounds-raw.json
 
-    python prepare_data.py sample \
+    uv run python src/menu_finder/prepare/prepare_data.py sample \
         data/raw_data/copenhagen-bounds-raw.json \
         --fraction 0.1 --seed 42
 """
@@ -23,7 +23,7 @@ import random
 from datetime import date
 from pathlib import Path
 import pandas as pd
-from config import *
+from menu_finder.shared.config import *
 
 def is_restaurant_type(types):
     """True for the Google place types that count as a "proper" restaurant type (used on primaryType)."""

@@ -28,9 +28,9 @@ With --save also the figures:
 @author: Rakul Tórgarð & Claude Code
 @review: Rakul Tórgarð
 
-Run from the terminal (inside src/cph-menu-finder):
-    uv run python analyse_pilot_run.py
-    uv run python analyse_pilot_run.py --save
+Run from the terminal (in the root folder of the repository):
+    uv run python src/menu_finder/analyse/analyse_pilot_run.py
+    uv run python src/menu_finder/analyse/analyse_pilot_run.py --save
 """
 import argparse
 import sys
@@ -43,11 +43,11 @@ import plotly.graph_objects as go
 from sklearn.metrics import cohen_kappa_score
 from statsmodels.stats.inter_rater import aggregate_raters, fleiss_kappa
 
-from config import *
-from data_cleaner import get_df
-from plot_style import MARGIN, plot_title, save_plot
-from prepare_data import filter_dataframe
-from results import write_results
+from menu_finder.shared.config import *
+from menu_finder.shared.data_cleaner import get_df
+from menu_finder.shared.plot_style import MARGIN, plot_title, save_plot
+from menu_finder.prepare.prepare_data import filter_dataframe
+from menu_finder.shared.results import write_results
 
 PILOT_RUN = "20260917-*"   # the date in the file names of the four pilot runs
 CACHED_RUN = "20260919-124908-claude-sonnet-5.jsonl"   # sonnet's first batch again, with caching

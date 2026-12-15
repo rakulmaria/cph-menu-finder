@@ -25,7 +25,7 @@ Outputs:
 @review: Rakul Tórgarð
 
 Usage:
-    uv run python fetch_frederiksberg.py
+    uv run python src/menu_finder/collect/fetch_frederiksberg.py
 """
 import json
 import os
@@ -35,7 +35,7 @@ import httpx
 from dotenv import load_dotenv
 from pyproj import Transformer
 
-from config import *
+from menu_finder.shared.config import *
 
 BIFROST_URL = "https://bifrost.dataforsyningen.dk/search"
 KOMMUNEKODE = "0147"

@@ -34,16 +34,16 @@ for now (it is shown again next run), 'u' undoes the last annotation of this ses
 Author: @Claude Code
 Reviewed: @Rakul M. H. Tórgarð
 
-Run from the terminal (inside src/cph-menu-finder):
-    python annotate_ingredient_categories.py
-    python annotate_ingredient_categories.py --area vesterbro
+Run from the terminal (in the root folder of the repository):
+    uv run python src/menu_finder/annotate/annotate_ingredient_categories.py
+    uv run python src/menu_finder/annotate/annotate_ingredient_categories.py --area vesterbro
 """
 
 import argparse
 import sys
 
 import pandas as pd
-from config import WOLT_DATA_DIR
+from menu_finder.shared.config import WOLT_DATA_DIR
 
 FILE_NAME = "categories.csv"
 

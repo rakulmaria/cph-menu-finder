@@ -75,17 +75,31 @@ Both tracks: link_candidates.py → link_venues.py → annotate_venue_links.py  
 
 The numbers are in [`results/`](results/) and the plots in [`plots/`](plots/).
 
+## Code
+
+The scripts are in `src/menu_finder/`, roughly in the order they are used:
+
+| Folder | What the scripts do |
+|---|---|
+| `collect/` | get the data: the LLM runs, the menu pages, Wolt and the area borders |
+| `prepare/` | filter the Google data, extract ingredients, link the two tracks and build the network |
+| `annotate/` | command-line tools for labelling by hand |
+| `analyse/` | the numbers and figures in the thesis |
+| `shared/` | file paths and helper functions used by the other folders |
+
+Every script starts with a description of what it does, its options and how to run it.
+
 ## Reproducing the results
 
-The data is not in this repository, so the scripts only run with a local `data/` folder. Each `analyse_*.py` script, and `evaluate_links.py`, writes its numbers to a text file in `results/`. Run them from inside `src/cph-menu-finder/`:
+The data is not in this repository, so the scripts only run with a local `data/` folder. Each `analyse_*.py` script, and `evaluate_links.py`, writes its numbers to a text file in `results/`. Run them from the root folder of the repository:
 
 ```
-uv run python analyse_coverage.py
+uv run python src/menu_finder/analyse/analyse_coverage.py
 ```
 
 Scripts that draw figures also take `--show` (open them in the browser) and `--save` (overwrite the ones in `plots/`).
 
-The figures of the network communities and the bridging ingredients are exported by hand from the pages in [`plots/d3_interactive_plots/`](plots/d3_interactive_plots/). Their data is written by `PYTHONHASHSEED=16 uv run python export_network_json.py`; the hash seed is needed to get the same communities.
+The figures of the network communities and the bridging ingredients are exported by hand from the pages in [`plots/d3_interactive_plots/`](plots/d3_interactive_plots/). Their data is written by `PYTHONHASHSEED=16 uv run python src/menu_finder/prepare/export_network_json.py`; the hash seed is needed to get the same communities.
 
 ### API keys
 

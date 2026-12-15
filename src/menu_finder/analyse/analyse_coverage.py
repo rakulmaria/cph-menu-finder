@@ -43,9 +43,9 @@ With --save also the figures:
 @author: Rakul Tórgarð & Claude Code
 @review: Rakul Tórgarð
 
-Run from the terminal (inside src/cph-menu-finder):
-    uv run python analyse_coverage.py
-    uv run python analyse_coverage.py --save
+Run from the terminal (in the root folder of the repository):
+    uv run python src/menu_finder/analyse/analyse_coverage.py
+    uv run python src/menu_finder/analyse/analyse_coverage.py --save
 """
 import argparse
 import sys
@@ -56,11 +56,11 @@ import plotly.express as px
 import plotly.graph_objects as go
 from matplotlib.path import Path as MPath
 
-from config import *
-from link_venues import load_areas, polygons
-from plot_style import MARGIN, plot_title, save_plot
-from prepare_data import is_restaurant_type
-from results import write_results
+from menu_finder.shared.config import *
+from menu_finder.prepare.link_venues import load_areas, polygons
+from menu_finder.shared.plot_style import MARGIN, plot_title, save_plot
+from menu_finder.prepare.prepare_data import is_restaurant_type
+from menu_finder.shared.results import write_results
 
 LINKS_FILE = COVERAGE_DATA_DIR / "gmaps_links.csv"
 

@@ -14,8 +14,8 @@ For every model, writes to RUNS_DATA_DIR:
 @review: Rakul Tórgarð
 
 Usage:
-    python llm_gateway_client.py
-    python llm_gateway_client.py --models anthropic/claude-sonnet-5 --resume
+    uv run python src/menu_finder/collect/llm_gateway_client.py
+    uv run python src/menu_finder/collect/llm_gateway_client.py --models anthropic/claude-sonnet-5 --resume
 """
 
 import argparse
@@ -24,7 +24,7 @@ import time
 import pandas as pd
 from tqdm import tqdm
 from datetime import datetime
-from config import *
+from menu_finder.shared.config import *
 import os
 import openai
 

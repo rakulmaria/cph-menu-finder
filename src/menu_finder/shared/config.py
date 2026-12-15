@@ -2,7 +2,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 load_dotenv()
 
-ROOT_DIR = Path(__file__).resolve().parent.parent.parent
+ROOT_DIR = Path(__file__).resolve().parents[3]   # this file is in src/menu_finder/shared/
 
 PROMPTS_DIR = ROOT_DIR / "prompts"
 

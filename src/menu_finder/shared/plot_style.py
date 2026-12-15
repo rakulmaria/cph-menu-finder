@@ -12,12 +12,12 @@ titles, ticks, legends and bar labels all scale from it).
 @review: Rakul Tórgarð
 
 Usage:
-    from plot_style import MARGIN, plot_title, save_plot
+    from menu_finder.shared.plot_style import MARGIN, plot_title, save_plot
 """
 import plotly.graph_objects as go
 import plotly.io as pio
 
-from config import PLOTS_DIR
+from menu_finder.shared.config import PLOTS_DIR
 
 MARGIN = {"r": 20, "t": 80, "l": 20, "b": 60}
 

@@ -18,17 +18,17 @@ Output:
 @author: Rakul Tórgarð & Claude Code
 @review: Rakul Tórgarð
 
-Run from the terminal (inside src/cph-menu-finder):
-    uv run python analyse_wolt.py
+Run from the terminal (in the root folder of the repository):
+    uv run python src/menu_finder/analyse/analyse_wolt.py
 """
 import sys
 
 import pandas as pd
 
-from build_wolt_data_model import paths, read_ingredients
-from config import *
-from link_candidates import VIRTUAL_ADDRESS
-from results import write_results
+from menu_finder.prepare.build_wolt_data_model import paths, read_ingredients
+from menu_finder.shared.config import *
+from menu_finder.prepare.link_candidates import VIRTUAL_ADDRESS
+from menu_finder.shared.results import write_results
 
 AREA = "copenhagen"
 WOLT_DIR = WOLT_DATA_DIR / AREA

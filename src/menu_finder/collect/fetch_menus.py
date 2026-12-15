@@ -29,11 +29,11 @@ unless --retry-failed is given.
 @author: Rakul Tórgarð & Claude Code
 @review: Rakul Tórgarð
 
-Run from the terminal (inside src/cph-menu-finder):
-    python fetch_menus.py                     # run script
-    python fetch_menus.py --limit 50          # test run on the first 50 URLs
-    python fetch_menus.py --retry-failed      # try failed URLs again
-    python fetch_menus.py --headed            # show the browser window
+Run from the terminal (in the root folder of the repository):
+    uv run python src/menu_finder/collect/fetch_menus.py                     # run script
+    uv run python src/menu_finder/collect/fetch_menus.py --limit 50          # test run on the first 50 URLs
+    uv run python src/menu_finder/collect/fetch_menus.py --retry-failed      # try failed URLs again
+    uv run python src/menu_finder/collect/fetch_menus.py --headed            # show the browser window
 
 First time only: `uv run playwright install chromium`
 """
@@ -54,7 +54,7 @@ from urllib.robotparser import RobotFileParser
 
 import httpx
 import pandas as pd
-from config import API_DATA_DIR, MENU_PAGES_DIR
+from menu_finder.shared.config import API_DATA_DIR, MENU_PAGES_DIR
 from tqdm import tqdm
 
 RESPONSE_FILES = {

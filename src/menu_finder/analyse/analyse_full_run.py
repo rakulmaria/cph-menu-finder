@@ -24,9 +24,9 @@ With --save also the figures:
 @author: Rakul Tórgarð & Claude Code
 @review: Rakul Tórgarð
 
-Run from the terminal (inside src/cph-menu-finder):
-    uv run python analyse_full_run.py
-    uv run python analyse_full_run.py --save
+Run from the terminal (in the root folder of the repository):
+    uv run python src/menu_finder/analyse/analyse_full_run.py
+    uv run python src/menu_finder/analyse/analyse_full_run.py --save
 """
 import argparse
 import sys
@@ -35,10 +35,10 @@ import pandas as pd
 import plotly.graph_objects as go
 from sklearn.metrics import cohen_kappa_score
 
-from config import *
-from data_cleaner import get_df, trim_urls
-from plot_style import MARGIN, plot_title, save_plot
-from results import write_results
+from menu_finder.shared.config import *
+from menu_finder.shared.data_cleaner import get_df, trim_urls
+from menu_finder.shared.plot_style import MARGIN, plot_title, save_plot
+from menu_finder.shared.results import write_results
 
 FULL_RUN = "2026100*"   # the date in the file names of the two full runs
 ANNOTATIONS_FILE = API_DATA_DIR / "full_dataset_menulink_annotations.csv"

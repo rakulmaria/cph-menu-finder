@@ -19,11 +19,11 @@ Writes to results/evaluate_links.txt
 @review: Rakul Tórgarð
 
 Usage:
-    uv run python evaluate_links.py
+    uv run python src/menu_finder/analyse/evaluate_links.py
 """
-from link_candidates import load_google
-from link_venues import add_tiers, base_result, best_per_restaurant, load_candidates, load_recall_checks, load_reviews
-from results import write_results
+from menu_finder.prepare.link_candidates import load_google
+from menu_finder.prepare.link_venues import add_tiers, base_result, best_per_restaurant, load_candidates, load_recall_checks, load_reviews
+from menu_finder.shared.results import write_results
 
 
 def main():

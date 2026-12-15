@@ -57,8 +57,8 @@ Outputs (data/coverage/):
 @review: Rakul Tórgarð
 
 Usage:
-    uv run python link_candidates.py
-    uv run python link_venues.py          # step 2, decides the links
+    uv run python src/menu_finder/prepare/link_candidates.py
+    uv run python src/menu_finder/prepare/link_venues.py          # step 2, decides the links
 """
 import re
 import sys
@@ -68,8 +68,8 @@ import numpy as np
 import pandas as pd
 from thefuzz import fuzz
 
-from config import *
-from data_cleaner import get_raw_data
+from menu_finder.shared.config import *
+from menu_finder.shared.data_cleaner import get_raw_data
 
 RAW_GOOGLE_FILE = RAW_DATA_DIR / "copenhagen-bounds-full-raw.json"
 WOLT_VENUES_FILE = WOLT_DATA_DIR / "copenhagen" / "venues.csv"

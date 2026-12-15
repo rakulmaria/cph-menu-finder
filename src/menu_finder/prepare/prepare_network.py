@@ -23,14 +23,14 @@ day overwrites that day's file.
 @author: Rakul Tórgarð
 @review: Rakul Tórgarð
 
-Run from the terminal (inside src/cph-menu-finder):
-    python prepare_network.py
+Run from the terminal (in the root folder of the repository):
+    uv run python src/menu_finder/prepare/prepare_network.py
 """
 
 from datetime import date
 
 import pandas as pd
-from config import *
+from menu_finder.shared.config import *
 
 
 def read_data():

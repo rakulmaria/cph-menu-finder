@@ -69,11 +69,11 @@ The hand checks (link_reviews.csv, recall_checks.csv) are only read here, never 
 @review: Rakul Tórgarð
 
 Usage:
-    uv run python link_candidates.py                          # candidate pairs + calibration
-    uv run python link_venues.py                              # links, queue and sample sizes
-    uv run python annotate_venue_links.py --queue review      # then precision, then recall
-    uv run python link_venues.py                              # apply the checks
-    uv run python evaluate_links.py                           # coverage, precision, recall
+    uv run python src/menu_finder/prepare/link_candidates.py                       # candidate pairs + calibration
+    uv run python src/menu_finder/prepare/link_venues.py                           # links, queue and sample sizes
+    uv run python src/menu_finder/annotate/annotate_venue_links.py --queue review  # then precision, then recall
+    uv run python src/menu_finder/prepare/link_venues.py                           # apply the checks
+    uv run python src/menu_finder/analyse/evaluate_links.py                        # coverage, precision, recall
 """
 import hashlib
 import json
@@ -83,9 +83,9 @@ import numpy as np
 import pandas as pd
 from matplotlib.path import Path as MPath
 
-from config import *
-from data_cleaner import get_raw_data
-from link_candidates import CANDIDATES_FILE, load_wolt
+from menu_finder.shared.config import *
+from menu_finder.shared.data_cleaner import get_raw_data
+from menu_finder.prepare.link_candidates import CANDIDATES_FILE, load_wolt
 
 LINK_REVIEW_FILE = COVERAGE_DATA_DIR / "link_reviews.csv"      # pair checks, from annotate_venue_links.py
 RECALL_CHECK_FILE = COVERAGE_DATA_DIR / "recall_checks.csv"    # recall checks, from annotate_venue_links.py

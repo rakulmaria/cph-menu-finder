@@ -1,7 +1,7 @@
 [project]
 name = "msc-thesis"
 version = "0.1.0"
-description = "Add your description here"
+description = "An ingredient-level dataset of what Copenhagen restaurants serve"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -27,3 +27,11 @@ dependencies = [
     "tqdm>=4.70.1",
     "wheel>=0.48.0",
 ]
+
+# makes src/menu_finder importable, so a script in one folder can import from another
+[build-system]
+requires = ["uv_build>=0.9.1,<0.10"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "menu_finder"

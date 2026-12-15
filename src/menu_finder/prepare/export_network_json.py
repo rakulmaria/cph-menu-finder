@@ -44,25 +44,25 @@ Output:
 @author: Rakul Tórgarð & Claude Code
 @review: Rakul Tórgarð
 
-Run from the terminal (inside src/cph-menu-finder), with a fixed hash seed so the communities can be reproduced:
-    PYTHONHASHSEED=16 uv run python export_network_json.py
+Run from the terminal (in the root folder of the repository), with a fixed hash seed so the communities can be reproduced:
+    PYTHONHASHSEED=16 uv run python src/menu_finder/prepare/export_network_json.py
 Add the modularity to an existing network.json, keeping its communities:
-    uv run python export_network_json.py --modularity-only
+    uv run python src/menu_finder/prepare/export_network_json.py --modularity-only
 Then serve the folder and open the page:
-    cd ../../plots/d3_interactive_plots && python3 -m http.server 8000
+    cd plots/d3_interactive_plots && python3 -m http.server 8000
 """
 
 import argparse
 import json
 import sys
 
-import backboning
+from menu_finder.shared import backboning
 import networkx as nx
 import pandas as pd
 import matplotlib.pyplot as plt
-from annotate_ingredient_categories import CATEGORIES
-from config import *
-from prepare_network import read_data
+from menu_finder.annotate.annotate_ingredient_categories import CATEGORIES
+from menu_finder.shared.config import *
+from menu_finder.prepare.prepare_network import read_data
 
 MIN_DELTA = 1.28     # the loosest δ on the slider; pairs below it are never shown
 MAX_DELTA = 200      # the highest δ on the slider

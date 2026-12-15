@@ -25,9 +25,9 @@ overwrites what is annotated here, so the two can be run in any order.
 Author: @Claude Code
 Reviewed: @Rakul M. H. Tórgarð
 
-Run from the terminal (inside src/cph-menu-finder):
-    python annotate_ingredients.py
-    python annotate_ingredients.py --area copenhagen
+Run from the terminal (in the root folder of the repository):
+    uv run python src/menu_finder/annotate/annotate_ingredients.py
+    uv run python src/menu_finder/annotate/annotate_ingredients.py --area copenhagen
 """
 
 import argparse
@@ -35,7 +35,7 @@ import re
 import sys
 
 import pandas as pd
-from build_wolt_data_model import ANNOTATED, INGREDIENT_COLUMNS, paths, read_ingredients
+from menu_finder.prepare.build_wolt_data_model import ANNOTATED, INGREDIENT_COLUMNS, paths, read_ingredients
 
 N_EXAMPLES = 3      # example descriptions shown per word
 EXAMPLE_WIDTH = 110

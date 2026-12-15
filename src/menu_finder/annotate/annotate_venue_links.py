@@ -45,12 +45,12 @@ link_venues.py only reads the checks: run it again afterwards to apply them.
 Author: @Claude Code
 Reviewed: @Rakul M. H. Tórgarð
 
-Run from the terminal (inside src/cph-menu-finder):
-    uv run python annotate_venue_links.py --queue review
-    uv run python annotate_venue_links.py --queue precision
-    uv run python annotate_venue_links.py --queue recall
-    uv run python link_venues.py         # applies the checks
-    uv run python evaluate_links.py
+Run from the terminal (in the root folder of the repository):
+    uv run python src/menu_finder/annotate/annotate_venue_links.py --queue review
+    uv run python src/menu_finder/annotate/annotate_venue_links.py --queue precision
+    uv run python src/menu_finder/annotate/annotate_venue_links.py --queue recall
+    uv run python src/menu_finder/prepare/link_venues.py         # applies the checks
+    uv run python src/menu_finder/analyse/evaluate_links.py
 """
 
 import argparse
@@ -60,9 +60,9 @@ from urllib.parse import quote
 
 import pandas as pd
 
-from link_candidates import load_google, load_wolt
-from link_venues import (LINK_REVIEW_FILE, RECALL_CHECK_FILE, add_tiers, base_result, best_per_restaurant,
-                         load_candidates, load_recall_checks, load_reviews, review_queue)
+from menu_finder.prepare.link_candidates import load_google, load_wolt
+from menu_finder.prepare.link_venues import (LINK_REVIEW_FILE, RECALL_CHECK_FILE, add_tiers, base_result, best_per_restaurant,
+                                         load_candidates, load_recall_checks, load_reviews, review_queue)
 
 WOLT_URL = "https://wolt.com/da/dnk/copenhagen/restaurant/{slug}"
 WOLT_SLUG = re.compile(r"wolt\.com/.*?/(?:restaurant|venue)/([^/?#]+)")
