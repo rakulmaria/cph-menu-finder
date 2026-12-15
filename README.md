@@ -12,7 +12,7 @@ This project builds that dataset in three steps:
 2. **Collect the menus.** Download the menus so they can be analysed offline.
 3. **Break dishes into ingredients.** Turn free-text dish descriptions into normalised, verified ingredient lists. These can later be linked to reference data such as [DTU's Food Database](https://fcdb.fooddata.dk/search).
 
-The project also studies the method itself: how reliably LLMs with web search can locate menus, where they disagree, and which restaurant characteristics make a menu easy or hard to find.
+The project also studies the method itself: how reliably LLMs with web search can locate menus, and where they disagree.
 
 ## Two data tracks
 
@@ -52,7 +52,6 @@ menu_pages/  (html / pdf / images / json)
 - **Agreement on whether a menu exists:** 86.6% (Cohen's κ = 0.658). Both models found a menu for 2,090 restaurants and both found none for 617.
 - **Agreement on the URL:** 1,010 of the 2,090 restaurants got the exact same URL after normalising. These links are accepted as correct.
 - **Manual verification** of 150 disagreement cases, following the [menu-link annotation codebook](cph-menu-finder.wiki/Annotation-Codebook-model-response.md): Terra was correct 71.3% of the time and Luna 57.3%. The errors were broken links, closed restaurants, drinks-only menus, special offers and wrong restaurants.
-- **What makes a menu findable** (logistic regression, inferential): having a website is by far the strongest factor (odds ratio ≈ 4.3). More Google reviews also help (≈ 1.8× per 10× more reviews).
 
 **Ingredients (Track B)**
 
