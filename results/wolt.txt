@@ -1,0 +1,58 @@
+--- 1. venues
+2,078 venues. Values per field:
+wolt_id              2078
+name                 2078
+slug                 2078
+address              2078
+lat                  2078
+lon                  2078
+cuisine              2051
+tags                 2041
+price_range          2078
+rating               1893
+rating_volume        1893
+short_description    2066
+
+virtual brands: 138
+venues with menu items: 2,075, without: 3 (2 with an empty menu, 1 whose menu could not be downloaded)
+
+--- 2. menu items
+139,617 items. Values per field:
+item_id        139617
+wolt_id        139617
+venue          139617
+category       139456
+item           139608
+description    100981
+price_dkk      139617
+
+2,712 different category names. The 20 most common, by number of items:
+pizzaer           9782
+sodavand          9650
+tilbehør          5766
+forretter         4631
+hovedretter       3895
+menuer            3881
+dyppelse          3775
+nigiri            2299
+uramaki           2219
+salater           2106
+engangsservice    2021
+sandwiches        2007
+øl                1991
+pizze             1893
+burger            1671
+kaburimaki        1653
+pastaretter       1549
+vand              1541
+pizza             1515
+hosomaki          1510
+
+items with a description: 100,981 (72%), median length 9 words
+venues without any descriptions: 3, venues that describe every item: 251
+
+--- 3. ingredient candidates
+13,468 unique candidates, 579,749 occurrences in the menu items (88 more from an earlier run are left out)
+annotated: 1,086 (8.1% of the candidates, 88.5% of the occurrences), all that appear 50 times or more
+marked as food: 625, as not food: 461
+unique ingredients after correcting the names: 370
