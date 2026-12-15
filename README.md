@@ -85,7 +85,7 @@ uv run python analyse_coverage.py
 
 Scripts that draw figures also take `--show` (open them in the browser) and `--save` (overwrite the ones in `plots/`).
 
-The figures of the network communities and the bridging ingredients are exported by hand from the pages in [`d3_interactive_plots/`](d3_interactive_plots/). Their data is written by `PYTHONHASHSEED=16 uv run python export_network_json.py`; the hash seed is needed to get the same communities.
+The figures of the network communities and the bridging ingredients are exported by hand from the pages in [`plots/d3_interactive_plots/`](plots/d3_interactive_plots/). Their data is written by `PYTHONHASHSEED=16 uv run python export_network_json.py`; the hash seed is needed to get the same communities.
 
 ### API keys
 

@@ -1,5 +1,5 @@
 """Export the Noise-Corrected ingredient network as a JSON file for the interactive D3 plot
-in d3_interactive_plots/network.html.
+in plots/d3_interactive_plots/network.html.
 
 The page lets the reader pick any δ with a slider, so instead of one file per δ this script
 writes every pair once, with its z-score (z = score / sdev_cij). backboning.thresholding keeps a
@@ -37,9 +37,9 @@ Options:
                         Use this to keep the communities of an earlier run.
 
 Output:
-    d3_interactive_plots/network.json         {"categories": {...colours}, "deltas": [min, max], "nodes": [...], "links": [...],
-                                               "modularity": {"leiden": [Q at δ = 2, 3, ..., MAX_DELTA]}}
-    d3_interactive_plots/network_full.json    {"links": [[i, j, weight], ...]}, i and j index into "nodes" above
+    plots/d3_interactive_plots/network.json         {"categories": {...colours}, "deltas": [min, max], "nodes": [...], "links": [...],
+                                                     "modularity": {"leiden": [Q at δ = 2, 3, ..., MAX_DELTA]}}
+    plots/d3_interactive_plots/network_full.json    {"links": [[i, j, weight], ...]}, i and j index into "nodes" above
 
 @author: Rakul Tórgarð & Claude Code
 @review: Rakul Tórgarð
@@ -49,7 +49,7 @@ Run from the terminal (inside src/cph-menu-finder), with a fixed hash seed so th
 Add the modularity to an existing network.json, keeping its communities:
     uv run python export_network_json.py --modularity-only
 Then serve the folder and open the page:
-    cd ../../d3_interactive_plots && python3 -m http.server 8000
+    cd ../../plots/d3_interactive_plots && python3 -m http.server 8000
 """
 
 import argparse
@@ -71,8 +71,8 @@ ALGORITHMS = {
     "leiden": lambda g: nx.community.leiden_communities(g, weight="score", metric='modularity', resolution=2, seed=42),
 }
 EDGES_FILE = NETWORK_DATA_DIR / "edges-2026-11-18.csv"
-OUTPUT = ROOT_DIR / "d3_interactive_plots" / "network.json"
-OUTPUT_FULL = ROOT_DIR / "d3_interactive_plots" / "network_full.json"
+OUTPUT = PLOTS_DIR / "d3_interactive_plots" / "network.json"
+OUTPUT_FULL = PLOTS_DIR / "d3_interactive_plots" / "network_full.json"
 
 
 def communities_per_delta(pairs, names, detect):

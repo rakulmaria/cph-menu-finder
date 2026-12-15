@@ -1,7 +1,7 @@
 """The ingredient network: choosing the backbone, its communities and the most central ingredients.
 
 Uses the edge list from prepare_network.py (two ingredients are linked when they are in the same menu item,
-weight = the number of items they share) and the communities in d3_interactive_plots/network.json.
+weight = the number of items they share) and the communities in plots/d3_interactive_plots/network.json.
 
 Steps, each writing its numbers to the results file:
     1. Backbone. The Noise-Corrected backbone keeps a pair when it is more than δ standard deviations above
