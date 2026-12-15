@@ -1,0 +1,76 @@
+3,125 Google Maps restaurants: 1,262 on Wolt (40.4%), 1,863 lost (59.6%)
+
+--- 1. price level
+priceLevel
+NaN                           1859
+PRICE_LEVEL_MODERATE           940
+PRICE_LEVEL_INEXPENSIVE        223
+PRICE_LEVEL_EXPENSIVE           88
+PRICE_LEVEL_VERY_EXPENSIVE      15 
+
+inferred level = Google's level for 78% of the 1099 restaurants with both
+inferred                    expensive + very expensive  inexpensive  moderate
+Google's level                                                               
+expensive + very expensive                          24            0        17
+inexpensive                                          0          128        91
+moderate                                             3          133       703 
+
+                               n  on_wolt  lost  coverage  lost_share  inferred  measured  none
+price                                                                                          
+inexpensive                  568      307   261     0.540       0.460       345       223     0
+moderate                    1749      899   850     0.514       0.486       809       940     0
+expensive + very expensive   134       12   122     0.090       0.910        31       103     0
+no price on Google           674       44   630     0.065       0.935         0         0   674
+
+expensive + very expensive: 4.3% of all restaurants, 1.0% of those on Wolt. The ones on Wolt:
+                                     name                      area price_source                      wolt_name
+                        Kiin Kiin Bao Bao Vesterbro-Kongens Enghave     measured              Kiin Kiin Bao Bao
+                              POPL Burger                  Indre By     measured                    Popl Burger
+       Sticks'n'Sushi - Restaurant Amager                Amager Øst     measured          Sticks'n'Sushi Amager
+                           Sticks'n'Sushi                  Indre By     measured      Sticks'n'Sushi Borgergade
+Sticks'n'Sushi - Restaurant Frederiksberg             Frederiksberg     measured Sticks'n'Sushi Gammel Kongevej
+     Sticks'n'Sushi - Restaurant Hellerup                       NaN     measured        Sticks'n'Sushi Hellerup
+    Sticks'n'Sushi - Restaurant Vesterbro Vesterbro-Kongens Enghave     measured       Sticks'n'Sushi Istedgade
+                           Sticks'n'Sushi                       NaN     measured          Sticks'n'Sushi Lyngby
+  Sticks'n'Sushi - Restaurant Nansensgade                  Indre By     measured     Sticks'n'Sushi Nansensgade
+                   Sticks'n'Sushi - Valby                     Valby     measured           Sticks'n'Sushi Valby
+    Sticks'n'Sushi - Restaurant Oesterbro                  Indre By     measured        Sticks'n'Sushi Østerbro
+              Sushi Lovers Charlottenlund                       NaN     measured            Sushi Lovers Ordrup
+
+--- 2. restaurant type
+primaryType 'restaurant': 1459, of which specific in types: 266, still none: 1193
+other: 236, of which a restaurant type in no group: 73, only non-restaurant types (bar, cafe, ...): 163. no specific type on Google: 1030
+                               n  on_wolt  lost  coverage  lost_share
+type_group                                                           
+indian & south asian          82       62    20     0.756       0.244
+sushi & japanese             191      143    48     0.749       0.251
+pizza                        439      288   151     0.656       0.344
+burger & fast food           311      179   132     0.576       0.424
+other asian                  301      173   128     0.575       0.425
+mexican & latin american      48       27    21     0.562       0.438
+middle eastern & turkish      74       39    35     0.527       0.473
+seafood                       23        6    17     0.261       0.739
+italian                      152       39   113     0.257       0.743
+other                        236       58   178     0.246       0.754
+brunch & breakfast            52       10    42     0.192       0.808
+danish                        64        6    58     0.094       0.906
+other european                69        6    63     0.087       0.913
+french                        25        1    24     0.040       0.960
+fine dining                   28        0    28     0.000       1.000
+no specific type on Google  1030      225   805     0.218       0.782
+
+--- 3. area
+2,202 of 3,125 restaurants inside the areas, 39% on Wolt
+                             n  on_wolt  lost  coverage  lost_share
+area                                                               
+Amager Øst                  98       57    41     0.582       0.418
+Bispebjerg                  90       51    39     0.567       0.433
+Vanløse                     63       35    28     0.556       0.444
+Valby                      112       61    51     0.545       0.455
+Amager Vest                144       77    67     0.535       0.465
+Frederiksberg              244      125   119     0.512       0.488
+Brønshøj-Husum              61       31    30     0.508       0.492
+Østerbro                   158       69    89     0.437       0.563
+Nørrebro                   213       87   126     0.408       0.592
+Vesterbro-Kongens Enghave  319      122   197     0.382       0.618
+Indre By                   700      149   551     0.213       0.787

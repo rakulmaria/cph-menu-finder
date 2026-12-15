@@ -7,7 +7,7 @@ missed one too low. They are measured on the two random samples of link_venues.p
 with annotate_venue_links.py. Missed links are measured separately from restaurants that are on
 Wolt but missing from our Wolt data: the first is an error of the linking, the second of the scrape.
 
-Prints
+Writes to results/evaluate_links.txt
     1. Coverage of the Track A restaurants
            rule only, strict     accept tier
            rule only, lenient    accept + review tiers, as if every review pair were the same place
@@ -39,6 +39,7 @@ from statsmodels.stats.proportion import proportion_confint
 from link_candidates import load_google
 from link_venues import (NAME_STRONG, NEAR_M, add_tiers, base_result, best_per_restaurant, hand_checks,
                          load_candidates, load_recall_checks, load_reviews, resolve)
+from results import write_results
 
 NEAR_M_VALUES = [25, NEAR_M, 100]
 NAME_STRONG_VALUES = [80, NAME_STRONG, 100]
@@ -120,4 +121,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    with write_results("evaluate_links.txt"):
+        main()

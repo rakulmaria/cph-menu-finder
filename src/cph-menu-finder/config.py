@@ -15,3 +15,4 @@ GEO_DATA_DIR = ROOT_DIR / "data" / "geo"            # area polygons (cph bydele 
 COVERAGE_DATA_DIR = ROOT_DIR / "data" / "coverage"  # google maps <-> wolt links, from link_candidates.py / link_venues.py
 
 PLOTS_DIR = ROOT_DIR / "plots"
+RESULTS_DIR = ROOT_DIR / "results"                    # numbers and tables used in the report, one text file per analysis script

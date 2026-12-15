@@ -5,7 +5,7 @@ restaurant is on Wolt when link_venues.py linked it to a Wolt venue, otherwise i
 measured from the Google side only, using Google's own fields, so Wolt's conventions never have to be
 mapped onto Google's. How good the linking itself is, is measured by evaluate_links.py.
 
-Steps, each printing its numbers and the table behind its figure:
+Steps, each writing its numbers and the table behind its figure to the results file:
     1. Price. Google's priceLevel, with expensive and very expensive grouped (very expensive has only 15
        restaurants). 60% have no price level, but many of them have Google's other price field, the price
        per person in fixed buckets (1-100 kr, 100-200 kr, ..., 1000+ kr). For those the level is inferred
@@ -33,7 +33,9 @@ Options:
     --save    write the figures to plots/ (overwrites the ones used in the report)
     --show    open the figures in the browser
 
-Output (with --save):
+Output:
+    results/coverage.txt    all the numbers and tables
+With --save also the figures:
     plots/coverage-price-level-full.svg
     plots/coverage-restaurant-type-full.svg
     plots/coverage-area-map-full.svg
@@ -58,6 +60,7 @@ from config import *
 from link_venues import load_areas, polygons
 from plot_style import MARGIN, plot_title, save_plot
 from prepare_data import is_restaurant_type
+from results import write_results
 
 LINKS_FILE = COVERAGE_DATA_DIR / "gmaps_links.csv"
 
@@ -341,14 +344,15 @@ def main():
         sys.exit(f"{LINKS_FILE} not found, run link_venues.py first")
     gm = pd.read_csv(LINKS_FILE)
 
-    n, on_wolt = len(gm), gm.on_wolt.sum()
-    print(f"{n:,} Google Maps restaurants: {on_wolt:,} on Wolt ({on_wolt / n:.1%}), {n - on_wolt:,} lost ({1 - on_wolt / n:.1%})")
+    with write_results("coverage.txt"):
+        n, on_wolt = len(gm), gm.on_wolt.sum()
+        print(f"{n:,} Google Maps restaurants: {on_wolt:,} on Wolt ({on_wolt / n:.1%}), {n - on_wolt:,} lost ({1 - on_wolt / n:.1%})")
 
-    figures = {
-        "coverage-price-level-full.svg": analyse_price(gm),
-        "coverage-restaurant-type-full.svg": analyse_restaurant_type(gm),
-        "coverage-area-map-full.svg": analyse_area(gm),
-    }
+        figures = {
+            "coverage-price-level-full.svg": analyse_price(gm),
+            "coverage-restaurant-type-full.svg": analyse_restaurant_type(gm),
+            "coverage-area-map-full.svg": analyse_area(gm),
+        }
     for filename, fig in figures.items():
         if args.save:
             save_plot(fig, filename)
