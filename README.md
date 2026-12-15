@@ -77,31 +77,15 @@ The numbers are in [`results/`](results/) and the plots in [`plots/`](plots/).
 
 ## Reproducing the results
 
-The data is not in this repository, so the scripts only run with a local `data/` folder. Run them from inside `src/cph-menu-finder/`:
+The data is not in this repository, so the scripts only run with a local `data/` folder. Each `analyse_*.py` script, and `evaluate_links.py`, writes its numbers to a text file in `results/`. Run them from inside `src/cph-menu-finder/`:
 
 ```
-uv run python analyse_coverage.py           # writes the numbers to results/coverage.txt
-uv run python analyse_coverage.py --show    # also opens the figures in the browser
-uv run python analyse_coverage.py --save    # also overwrites the figures in plots/
+uv run python analyse_coverage.py
 ```
 
-| Script | Results | Figures and tables in the thesis |
-|---|---|---|
-| `analyse_google_data.py` | `google_data.txt` | Tables 1 and 13, Appendix A.3 |
-| `analyse_pilot_run.py` | `pilot_run.txt` | Figures 5, 6 and 7, Table 6 |
-| `analyse_full_run.py` | `full_run.txt` | Figures 8 and 9, Table 8 |
-| `analyse_wolt.py` | `wolt.txt` | Tables 2 and 3 |
-| `evaluate_links.py` | `evaluate_links.txt` | Table 10 |
-| `analyse_coverage.py` | `coverage.txt` | Figures 14, 15 and 16, Table 9 |
-| `analyse_network.py` | `network.txt` | Figures 13 and 18, Tables 12 and 15 |
-| `analyse_leiden_runs.py` | `leiden_runs.txt` | Table 11 |
+Scripts that draw figures also take `--show` (open them in the browser) and `--save` (overwrite the ones in `plots/`).
 
-`evaluate_links.py`, `analyse_google_data.py`, `analyse_wolt.py` and `analyse_leiden_runs.py` have no figures, and no options.
-
-Some figures are not drawn by a script:
-
-- **Figures 17 and 19** are saved by hand with the "export SVG" button of the interactive pages in [`d3_interactive_plots/`](d3_interactive_plots/): `network.html` (arranged by community, δ = 72) and `betweenness_panels.html`. The pages read `network.json`, written by `PYTHONHASHSEED=16 uv run python export_network_json.py`. The hash seed is needed to get the same communities.
-- **Figures 3, 4 and 10** are Mermaid diagrams. Their source is in the `.md` files in `plots/`.
+The figures of the network communities and the bridging ingredients are exported by hand from the pages in [`d3_interactive_plots/`](d3_interactive_plots/). Their data is written by `PYTHONHASHSEED=16 uv run python export_network_json.py`; the hash seed is needed to get the same communities.
 
 ## Conventions
 
