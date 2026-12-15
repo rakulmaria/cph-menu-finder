@@ -1,0 +1,161 @@
+--- 1. fields
+4,392 places with 66 fields. Number of places each field is set for:
+name                            4392
+id                              4392
+types                           4392
+nationalPhoneNumber             3758
+internationalPhoneNumber        3758
+formattedAddress                4392
+addressComponents               4392
+plusCode                        4381
+location                        4392
+viewport                        4392
+rating                          4046
+googleMapsUri                   4392
+websiteUri                      3600
+regularOpeningHours             3805
+utcOffsetMinutes                4392
+adrFormatAddress                4392
+businessStatus                  4392
+priceLevel                      1738
+userRatingCount                 4046
+iconMaskBaseUri                 4392
+iconBackgroundColor             4392
+displayName                     4392
+primaryTypeDisplayName          4387
+takeout                         3237
+delivery                        2968
+dineIn                          3910
+reservable                      2367
+servesBreakfast                 1732
+servesLunch                     3009
+servesDinner                    3249
+servesBeer                      2754
+servesWine                      2451
+servesBrunch                    1713
+currentOpeningHours             3805
+currentSecondaryOpeningHours     543
+regularSecondaryOpeningHours     543
+primaryType                     4387
+shortFormattedAddress           4392
+reviews                         4046
+photos                          3966
+outdoorSeating                  2187
+liveMusic                       3465
+menuForChildren                 2044
+servesCocktails                 2035
+servesDessert                   2428
+servesCoffee                    2573
+goodForChildren                 2214
+allowsDogs                      1481
+restroom                        3003
+goodForGroups                   1847
+goodForWatchingSports           3126
+paymentOptions                  4206
+parkingOptions                  1987
+accessibilityOptions            2851
+addressDescriptor               4392
+googleMapsLinks                 4392
+priceRange                      3090
+timeZone                        4392
+postalAddress                   4386
+googleMapsTypeLabel             4392
+curbsidePickup                  1205
+containingPlaces                 745
+editorialSummary                 344
+fuelOptions                       43
+servesVegetarianFood            1497
+consumerAlert                      2
+
+--- 2. filtering
+                                   places  primary types
+all places                           4392            162
+operational                          4200            159
+operational and a restaurant type    3125             78
+
+--- 3. removed primary types
+                             places  operational
+primaryType                                     
+meal_takeaway                   267          249
+cafe                             87           79
+kebab_shop                       86           83
+sandwich_shop                    71           67
+bar                              65           60
+bakery                           54           54
+hotel                            44           43
+gas_station                      43           43
+hot_dog_stand                    42           41
+car_wash                         41           41
+juice_shop                       41           41
+coffee_shop                      29           27
+catering_service                 23           23
+food_store                       20           19
+wine_bar                         19           18
+salad_shop                       16           15
+shawarma_restaurant              12           11
+ice_cream_shop                   11            8
+banquet_hall                      9            9
+steak_house                       9            9
+dessert_shop                      8            8
+irish_pub                         8            8
+store                             8            7
+pastry_shop                       7            7
+food_court                        6            5
+bar_and_grill                     5            4
+cocktail_bar                      5            4
+cultural_center                   5            5
+missing                           5            5
+beer_garden                       4            3
+corporate_office                  4            4
+indoor_playground                 4            4
+museum                            4            3
+pub                               4            4
+brewpub                           3            3
+butcher_shop                      3            3
+food                              3            2
+hot_dog_restaurant                3            3
+service                           3            3
+shopping_mall                     3            3
+bowling_alley                     2            2
+brewery                           2            2
+convenience_store                 2            2
+event_venue                       2            2
+liquor_store                      2            2
+point_of_interest                 2            1
+acai_shop                         1            1
+art_museum                        1            1
+asian_grocery_store               1            1
+association_or_organization       1            1
+bicycle_store                     1            1
+cafeteria                         1            1
+cake_shop                         1            1
+candy_store                       1            1
+clothing_store                    1            1
+community_center                  1            1
+concert_hall                      1            1
+convention_center                 1            1
+deli                              1            1
+employment_agency                 1            1
+florist                           1            1
+gastropub                         1            1
+general_contractor                1            1
+grocery_store                     1            1
+hostel                            1            1
+jewelry_store                     1            1
+massage_spa                       1            1
+meal_delivery                     1            1
+miniature_golf_course             1            1
+monument                          1            1
+motel                             1            1
+movie_theater                     1            1
+night_club                        1            1
+performing_arts_theater           1            1
+playground                        1            1
+ski_resort                        1            1
+sports_club                       1            1
+tea_house                         1            1
+tourist_information_center        1            1
+travel_agency                     1            1
+yoga_studio                       1            1
+zoo                               1            1
+total                          1132         1075
