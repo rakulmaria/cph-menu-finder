@@ -8,7 +8,6 @@
   The ingredients with the highest betweenness in the NC backbone (δ = 72), one panel each: the ingredient in the
   middle, its neighbours around it, coloured by Leiden community. A high betweenness with few neighbours means the
   ingredient links groups that otherwise have little to do with each other, and the panels show which groups.
-  This is the first version of betweenness.html, which now shows the same ingredients in a single network.
   Data: network.json (the same file as network.html). Betweenness is computed here in the browser, on the
   unweighted backbone, normalised like networkx.betweenness_centrality, so the values match analyse_network.py.
   Serve this folder and open it:  python3 -m http.server 8000
@@ -112,7 +111,7 @@ const GROUP_RADIUS = 90;     // px from the middle to where a community's neighb
 const GROUP_PULL = 0.25;     // how strongly they are pulled there (higher = tighter groups)
 const MIN_COMMUNITIES = 3;   // default: only ingredients whose neighbours are in at least this many communities get a panel
                              // (counting every community a neighbour is in, the ingredient's own included)
-// around the ingredient in the middle, as in betweenness.html: one coloured segment per OTHER community it has a
+// around the ingredient in the middle: one coloured segment per OTHER community it has a
 // neighbour in, turned towards where those neighbours are
 const RING_GAP = 3;          // px of empty space between the node and the ring
 const RING_WIDTH = 6;        // px
