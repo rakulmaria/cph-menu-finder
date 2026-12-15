@@ -5,7 +5,6 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "adjusttext>=1.4.0",
     "da-core-news-trf @ https://github.com/explosion/spacy-models/releases/download/da_core_news_trf-3.8.0/da_core_news_trf-3.8.0-py3-none-any.whl",
     "httpx>=0.28.1",
     "kaleido>=1.4.0",
