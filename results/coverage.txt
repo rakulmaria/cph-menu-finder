@@ -23,19 +23,19 @@ expensive + very expensive   134       12   122     0.090       0.910        31 
 no price on Google           674       44   630     0.065       0.935         0         0   674
 
 expensive + very expensive: 4.3% of all restaurants, 1.0% of those on Wolt. The ones on Wolt:
-                                     name                      area price_source                      wolt_name
-                        Kiin Kiin Bao Bao Vesterbro-Kongens Enghave     measured              Kiin Kiin Bao Bao
-                              POPL Burger                  Indre By     measured                    Popl Burger
-       Sticks'n'Sushi - Restaurant Amager                Amager Øst     measured          Sticks'n'Sushi Amager
-                           Sticks'n'Sushi                  Indre By     measured      Sticks'n'Sushi Borgergade
-Sticks'n'Sushi - Restaurant Frederiksberg             Frederiksberg     measured Sticks'n'Sushi Gammel Kongevej
-     Sticks'n'Sushi - Restaurant Hellerup                       NaN     measured        Sticks'n'Sushi Hellerup
-    Sticks'n'Sushi - Restaurant Vesterbro Vesterbro-Kongens Enghave     measured       Sticks'n'Sushi Istedgade
-                           Sticks'n'Sushi                       NaN     measured          Sticks'n'Sushi Lyngby
-  Sticks'n'Sushi - Restaurant Nansensgade                  Indre By     measured     Sticks'n'Sushi Nansensgade
-                   Sticks'n'Sushi - Valby                     Valby     measured           Sticks'n'Sushi Valby
-    Sticks'n'Sushi - Restaurant Oesterbro                  Indre By     measured        Sticks'n'Sushi Østerbro
-              Sushi Lovers Charlottenlund                       NaN     measured            Sushi Lovers Ordrup
+                                     name                      area price_source
+                        Kiin Kiin Bao Bao Vesterbro-Kongens Enghave     measured
+                              POPL Burger                  Indre By     measured
+                           Sticks'n'Sushi                       NaN     measured
+                           Sticks'n'Sushi                  Indre By     measured
+       Sticks'n'Sushi - Restaurant Amager                Amager Øst     measured
+Sticks'n'Sushi - Restaurant Frederiksberg             Frederiksberg     measured
+     Sticks'n'Sushi - Restaurant Hellerup                       NaN     measured
+  Sticks'n'Sushi - Restaurant Nansensgade                  Indre By     measured
+    Sticks'n'Sushi - Restaurant Oesterbro                  Indre By     measured
+    Sticks'n'Sushi - Restaurant Vesterbro Vesterbro-Kongens Enghave     measured
+                   Sticks'n'Sushi - Valby                     Valby     measured
+              Sushi Lovers Charlottenlund                       NaN     measured
 
 --- 2. restaurant type
 primaryType 'restaurant': 1459, of which specific in types: 266, still none: 1193

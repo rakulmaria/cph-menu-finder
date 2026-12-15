@@ -201,7 +201,7 @@ def analyse_price(gm):
     expensive = gm.price == "expensive + very expensive"
     print(f"\nexpensive + very expensive: {expensive.mean():.1%} of all restaurants, "
           f"{expensive[gm.on_wolt].mean():.1%} of those on Wolt. The ones on Wolt:")
-    print(gm[expensive & gm.on_wolt].sort_values("wolt_name")[["name", "area", "price_source", "wolt_name"]].to_string(index=False))
+    print(gm[expensive & gm.on_wolt].sort_values("name")[["name", "area", "price_source"]].to_string(index=False))
 
     fig = plot_stacked(price, "Google Maps restaurants on Wolt, by price level",
                        f"n = {len(gm):,}",
