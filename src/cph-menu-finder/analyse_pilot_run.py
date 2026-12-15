@@ -22,7 +22,6 @@ Options:
 Output:
     results/pilot_run.txt    all the numbers and tables
 With --save also the figures:
-    plots/total-cost-per-model-10%.svg
     plots/hasfoundmenu-votes-per-restaurant-10%.svg
     plots/correctes-validated-menu-links-pr-model-10%.svg
 
@@ -111,43 +110,6 @@ def analyse_cost():
     saving = 1 - cached / uncached
     print(f"\nsonnet, the same 20 restaurants: ${uncached:.2f} without caching, ${cached:.2f} with (-{saving:.1%})")
     print(f"estimated cost of sonnet on the whole sample with caching: ${cost.total_cost['sonnet'] * (1 - saving):.2f}")
-
-    plot_df = cost.reset_index()
-    fig = px.bar(
-        plot_df,
-        x="total_cost",
-        y="model",
-        color="model",
-        orientation="h",
-        title=plot_title("Cost per model", "10% sample · n = 439"),
-        labels={
-            "total_cost": "Cost (USD)",
-            "model": "Model",
-        },
-    )
-
-    fig.update_traces(
-        width=0.6,
-        texttemplate="$%{x:.2f}",
-        textposition="outside",
-        hovertemplate=None,
-        hoverinfo="skip"
-    )
-
-    fig.update_layout(
-        xaxis=dict(range=[0, plot_df["total_cost"].max() * 1.15]),
-        yaxis=dict(categoryorder="total descending"),
-        height=350,
-        showlegend=False,
-        margin=MARGIN,
-    )
-
-    fig.update_xaxes(
-        showgrid=True,
-        gridcolor="#e5e5e5",
-        gridwidth=0.5
-    )
-    return fig
 
 
 def analyse_agreement():
@@ -310,8 +272,8 @@ def main():
 
     with write_results("pilot_run.txt"):
         analyse_sample()
+        analyse_cost()
         figures = {
-            "total-cost-per-model-10%.svg": analyse_cost(),
             "hasfoundmenu-votes-per-restaurant-10%.svg": analyse_agreement(),
             "correctes-validated-menu-links-pr-model-10%.svg": analyse_annotations(),
         }
