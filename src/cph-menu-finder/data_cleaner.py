@@ -78,6 +78,7 @@ def get_raw_data(file='copenhagen-bounds-full-raw.json'):
         "name",
         "formattedAddress", 
         "primaryType",
+        "types",
         "googleMapsUri",
         "websiteUri",
         "businessStatus",
