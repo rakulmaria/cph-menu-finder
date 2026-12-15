@@ -87,6 +87,17 @@ Scripts that draw figures also take `--show` (open them in the browser) and `--s
 
 The figures of the network communities and the bridging ingredients are exported by hand from the pages in [`d3_interactive_plots/`](d3_interactive_plots/). Their data is written by `PYTHONHASHSEED=16 uv run python export_network_json.py`; the hash seed is needed to get the same communities.
 
+### API keys
+
+The analysis scripts need no keys. Two of the scripts that collect data do, and read them from a `.env` file in the root of the repository (gitignored, never commit it):
+
+```
+LLMGATEWAY_API_KEY=...    # llm_gateway_client.py, from LLM Gateway. Running it costs money
+BIFROST_TOKEN=...         # fetch_frederiksberg.py, an API key from Dataforsyningen
+```
+
+Wolt's API needs no key.
+
 ## Conventions
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) and are enforced by commitlint through pre-commit.
