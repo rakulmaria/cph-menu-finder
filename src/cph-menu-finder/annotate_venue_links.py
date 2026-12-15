@@ -8,7 +8,7 @@
     recall      a random sample of the restaurants that are not linked: are they on Wolt after all?
                 Measures how many restaurants the linking misses, and how many are on Wolt but
                 missing from our Wolt data (a gap in the scrape, not in the linking)
-evaluate_links.py turns the precision and recall checks into a corrected coverage estimate.
+evaluate_links.py counts the wrong and missed links in the precision and recall checks.
 
 Codebook. Same place = the Wolt venue sells this Google Maps restaurant's own menu from this place:
     same place [y]   the same restaurant, or a branch of the chain at this location. A restaurant

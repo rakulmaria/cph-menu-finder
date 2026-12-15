@@ -112,13 +112,12 @@ def load_candidates():
     return pd.read_csv(CANDIDATES_FILE, keep_default_na=False, dtype={"gm_id": str, "wolt_id": str})
 
 
-def add_tiers(c, near_m=NEAR_M, name_strong=NAME_STRONG, name_partial=NAME_PARTIAL):
-    """The tier (accept / review / reject) and the evidence behind it for every candidate pair.
-    The thresholds are arguments so evaluate_links.py can try other values."""
+def add_tiers(c):
+    """The tier (accept / review / reject) and the evidence behind it for every candidate pair."""
     c = c.copy()
-    strong = c.same_name | (c.name_sim >= name_strong)
-    partial = ~strong & (c.contained | (c.name_sim >= name_partial))
-    near = c.dist_m <= near_m
+    strong = c.same_name | (c.name_sim >= NAME_STRONG)
+    partial = ~strong & (c.contained | (c.name_sim >= NAME_PARTIAL))
+    near = c.dist_m <= NEAR_M
     same_addr = c.addr_match == "same"
     alone = same_addr & (c.n_google_at_addr == 1) & (c.n_wolt_at_addr == 1)
 

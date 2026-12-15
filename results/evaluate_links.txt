@@ -1,28 +1,15 @@
 --- 1. coverage of the 3125 Track A restaurants
-  rule only, strict (accept)              1017  32.5%
-  rule only, lenient (accept + review)    1308  41.9%
-  rule + review checks                    1262  40.4%
-  all checks                              1262  40.4%
+  linked by the rule alone     991  31.7%
+  linked by a manual check     271  8.7%
+  on Wolt in total            1262  40.4%
+  not linked                  1863  59.6%
 
---- 2. sensitivity: rule-only coverage (strict) for other thresholds
-NAME_STRONG    80     90     100
-NEAR_M                          
-25           33.2%  32.3%  31.6%
-50           33.5%  32.5%  31.9%
-100          33.7%  32.7%  32.1%
+--- 2. wrong links: a sample of the restaurants linked by the rule alone
+  100 of 100 sampled links checked, 100 the same place
 
---- 3. precision of the rule
-  100 of 100 sampled rule links checked, 100 the same place
-  precision 100.0%  [96.3%, 100.0%]
-
---- 4. restaurants not linked
-  100 of 100 sampled restaurants checked, 100 could be decided
-  on Wolt, in our data (missed by the linking)       0  0.0%  [0.0%, 3.7%]
-  on Wolt, not in our data (missed by the scrape)    0  0.0%  [0.0%, 3.7%]
+--- 3. missed links: a sample of the restaurants not linked
+  100 of 100 sampled restaurants checked
+  on Wolt, in our data (missed by the linking)       0
+  on Wolt, not in our data (missed by the scrape)    0
   not on Wolt                                      100
   can't tell                                         0
-
---- 5. corrected coverage
-  linked by a review check 271, by the rule alone 991, not linked 1863
-  in our Wolt data   40.4%  [39.2%, 42.6%]
-  on Wolt at all     40.4%  [39.2%, 44.8%]
