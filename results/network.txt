@@ -1,0 +1,82 @@
+--- 1. backbone
+370 ingredients and 22,095 pairs in the full network
+
+   δ  pairs  ingredients coverage
+1.28   9733          370    1.000
+1.64   9287          370    1.000
+2.33   8529          370    1.000
+3.09   7877          370    1.000
+3.72   7421          370    1.000
+4.26   7073          370    1.000
+   5   6635          370    1.000
+   6   6136          370    1.000
+   7   5720          370    1.000
+   8   5337          370    1.000
+   9   5035          370    1.000
+  10   4773          370    1.000
+  12   4282          370    1.000
+  15   3663          370    1.000
+  20   2964          370    1.000
+  25   2484          370    1.000
+  30   2138          370    1.000
+  40   1617          366    0.989
+  50   1277          364    0.984
+  72    877          353    0.954
+  75    838          350    0.946
+  90    676          333    0.900
+ 100    602          321    0.868
+ 150    370          249    0.673
+ 200    269          200    0.541
+ 300    168          144    0.389
+ 500     86           80    0.216
+
+smallest whole δ with a coverage below 100%: 35
+largest whole δ with a coverage of at least 95%: 72
+
+--- 2. communities of the backbone at δ = 72
+18 communities of 4 to 37 ingredients, modularity 0.749
+Number of ingredients, and the 10 that are in most menu items:
+  1  37  salat, løg, dressing, oksekød, mayonnaise, cheddar, iceberg salat, ketchup, bøf, burgerbolle
+  2  27  gulerod, edamame, tangsalat, chili sauce, tofu, majs, mango, purløg, asparges, ært
+  3  27  fløde, chokolade, yoghurt, mælk, jordbær, æble, banan, espresso, blåbær, honning
+  4  27  ris, sauce, krydderi, peber, smør, karrysauce, naanbrød, salt, lam, mandel
+  5  24  soya, ingefær, wasabi, flødeost, spicy sauce, masago, tempurareje, miso, ørredrogn, karse
+  6  23  mozzarella, pesto, kartoffel, rucola, parmesan, cherrytomat, pasta, mascarpone, parmesanost, svamp
+  7  22  tomat, ost, tomatsauce, bacon, champignon, skinke, pepperoni, kebab, paprika, gorgonzola
+  8  22  chili, hvidløg, forårsløg, peberfrugt, basilikum, karry, bønner, broccoli, cashewnød, kokosmælk
+  9  22  æg, koriander, svinekød, lime, bønnespire, peanuts, nudel, risnudler, urt, mynte
+ 10  19  agurk, avocado, laks, tun, reje, chilimayonnaise, sesam, teriyaki sauce, teriyaki, surimi
+ 11  19  pommes frites, rødkål, remoulade, citron, fladbrød, rugbrød, dild, agurkesalat, fiskefilet, frikadelle
+ 12  19  brød, hummus, aubergine, kål, tzatziki, falafel, kalvekød, squash, flute, hvidløgsdressing
+ 13  18  oliven, fetaost, spidskål, artiskok, kikærte, kapers, crouton, ansjos, romainesalat, quinoa
+ 14  18  jalapeños, creme fraiche, salsa, guacamole, tacosauce, tortilla, grana padano, bbq sauce, romaine, kerne
+ 15   9  olivenolie, kalkun, gedeost, burrata, focaccia, balsamico, mortadella, stracciatella, valnød
+ 16   9  tigerreje, tobiko, flyvefiskerogn, kammusling, krebsehale, blæksprutte, persillemayonnaise, chipotlemayonnaise, yoghurtdressing
+ 17   7  trøffel, kinaradise, olie, and, baguette, sriracha, eddike
+ 18   4  spinat, ricotta, pecorino, vinaigrette
+
+--- 3. centrality in the backbone at δ = 72
+       closeness  betweenness    degree
+count   353.0000     353.0000  353.0000
+mean      0.1907       0.0124    4.9688
+std       0.0280       0.0163    3.3169
+min       0.1059       0.0000    1.0000
+25%       0.1738       0.0012    2.0000
+50%       0.1900       0.0064    4.0000
+75%       0.2114       0.0176    7.0000
+max       0.2543       0.0959   19.0000
+
+average shortest path: 5.37 steps
+betweenness of 0: 60 ingredients (17%), 42 of them with degree 1
+
+The 9 ingredients with the highest betweenness, their own community and how many others they are linked to:
+            closeness  betweenness  degree  community  other_communities
+eddike         0.2396       0.0959       8         17                  4
+æble           0.2543       0.0855      12          3                  6
+avocado        0.1807       0.0807      12         10                  2
+crouton        0.2411       0.0757      10         13                  2
+mozzarella     0.2229       0.0687       8          6                  2
+remoulade      0.2292       0.0673      10         11                  1
+bolle          0.2135       0.0646      10          1                  1
+romaine        0.2270       0.0618      10         14                  1
+ris            0.2182       0.0615       9          4                  2
